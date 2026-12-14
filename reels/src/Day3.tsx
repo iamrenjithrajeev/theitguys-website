@@ -24,17 +24,17 @@ const T: [number, number, 'K' | 'G', string][] = [
   [46.08, 46.96, 'K', 'And backwards?'],
   [46.96, 50.88, 'G', 'Front ones faster. It tilts back, and flies backwards.'],
   [50.88, 53.36, 'K', 'Then how do some drones do flips?!'],
-  [53.36, 59.4, 'G', 'It blasts one side at full power. It rolls all the way over… and catches itself before it falls.'],
-  [59.4, 61.4, 'K', "Why doesn't it spin like a top?"],
-  [61.4, 68.12, 'G', 'Two fans spin one way, two spin the other. Their twists cancel out. To turn, it just speeds up one pair.'],
-  [68.12, 70.12, 'K', 'And what if the wind hits it?'],
-  [70.12, 75.72, 'G', 'A gyroscope feels every tiny tilt, and the computer fixes the fans hundreds of times a second.'],
-  [75.72, 78.28, 'K', "So it's balancing all the time!"],
-  [78.28, 83.93, 'G', 'All the time. Just like you on a cycle. Day 3. What should I explain next?'],
+  [53.36, 64.28, 'G', 'First it jumps up. Then it cuts the power on one side, and blasts the other… so it flips over. Then all four come back on, super fast, and catch it before it falls.'],
+  [64.28, 66.28, 'K', "Why doesn't it spin like a top?"],
+  [66.28, 73.0, 'G', 'Two fans spin one way, two spin the other. Their twists cancel out. To turn, it just speeds up one pair.'],
+  [73.0, 75.0, 'K', 'And what if the wind hits it?'],
+  [75.0, 80.6, 'G', 'A gyroscope feels every tiny tilt, and the computer fixes the fans hundreds of times a second.'],
+  [80.6, 83.16, 'K', "So it's balancing all the time!"],
+  [83.16, 87.56, 'G', 'All the time. Just like you on a cycle. What should I explain next?'],
 ];
 const KL: Line[] = T.filter((t) => t[2] === 'K').map(([start, end, , text]) => ({start, end, text}));
 const GL: Line[] = T.filter((t) => t[2] === 'G').map(([start, end, , text]) => ({start, end, text}));
-export const D3_FRAMES = sec(86.5);
+export const D3_FRAMES = sec(90.2);
 
 const Sky: React.FC = () => <AbsoluteFill style={{background: 'linear-gradient(180deg,#6cc8ff 0%,#b9ecff 60%,#e6fbff 100%)'}} />;
 const Title: React.FC<{text: string; color?: string; top?: number}> = ({text, color = INK, top = 170}) =>
@@ -218,14 +218,15 @@ const Back = () => {
 const Flip = () => {
   const f = useCurrentFrame();
   const s = f / FPS;
-  const roll = lerp(f, 5.1, 6.5, 0, Math.PI * 2, Easing.inOut(Easing.quad));
-  const y = s < 5.1 ? lerp(f, 4.4, 5.1, 0, 0.8) : s < 6.7 ? 0.8 + Math.sin((s - 5.1) / 1.6 * Math.PI) * 0.8 : lerp(f, 6.7, 7.7, 0.8, 0.2);
-  const blast = s > 4.4 && s < 6.5;
-  const caught = s > 6.7;
+  const roll = s < 5.8 ? 0 : lerp(f, 5.8, 8.6, 0, Math.PI * 2, Easing.inOut(Easing.sin));
+  const y = s < 3.9 ? lerp(f, 2.5, 3.9, -0.3, 0.9) : s < 8.9 ? 0.9 + Math.sin(Math.min(1, (s - 3.9) / 5) * Math.PI) * 0.4 : lerp(f, 8.9, 10, 0.9, 0.3);
+  const phase = s < 2.48 ? 0 : s < 4.1 ? 1 : s < 7.0 ? 2 : s < 8.9 ? 3 : 4;
+  const sp: [number, number, number, number] = phase === 1 ? [1, 1, 1, 1] : phase === 2 ? [1, 0.03, 1, 0.03] : phase === 3 ? [0.04, 0.04, 0.04, 0.04] : phase === 4 ? [1, 1, 1, 1] : [0.6, 0.6, 0.6, 0.6];
+  const titles = ['flips?! 🤸', '1️⃣ jump up ⬆', '2️⃣ one side OFF, other side BLAST', '3️⃣ upside down: fans off!', '4️⃣ all back ON, super fast ✅'];
   return <AbsoluteFill>
-    <ToonScene speeds={blast ? [1, 0.1, 1, 0.1] : [0.6, 0.6, 0.6, 0.6]} y={y} roll={roll} eyes={blast ? 'wide' : caught ? 'happy' : 'focus'} arrows={blast} gyro={caught ? 1 : 0} />
-    <Title text={caught ? '…and catches itself ✅' : blast ? 'one side FULL power → FLIP! 🔄' : 'flips?! 🤸'} color={caught ? GREEN : blast ? ORANGE : INK} top={200} />
-    <AbsoluteFill style={{background: '#fff', opacity: flash(f, sec(5.1)) * 0.35}} />
+    <ToonScene speeds={sp} y={y} roll={roll} eyes={phase === 3 ? 'wide' : phase === 4 ? 'happy' : 'focus'} arrows={phase === 1 || phase === 2 || phase === 4} gyro={phase === 4 ? 1 : 0} />
+    <Title text={titles[phase]} color={phase === 4 ? GREEN : phase >= 2 ? ORANGE : INK} top={200} />
+    <AbsoluteFill style={{background: '#fff', opacity: flash(f, sec(8.9)) * 0.35}} />
   </AbsoluteFill>;
 };
 
@@ -262,7 +263,7 @@ const Happy = () => {
     <ToonScene speeds={[0.6, 0.6, 0.6, 0.6]} y={Math.sin(f / 10) * 0.25} roll={Math.sin(f / 14) * 0.08} eyes="happy" gyro={1} />
     <AbsoluteFill style={{background: 'rgba(3,5,8,.88)', opacity: Math.min(1, end * 1.2)}} />
     <AbsoluteFill style={{alignItems: 'center', paddingTop: 330, opacity: end}}>
-      <div style={{fontFamily: G, fontWeight: 700, fontSize: 330, color: '#00e676', lineHeight: 1, transform: `scale(${end})`, textShadow: '0 0 80px #00e676'}}>DAY 3</div>
+      <div style={{fontFamily: G, fontWeight: 700, fontSize: 120, color: '#00e676', lineHeight: 1.1, textAlign: 'center', transform: `scale(${end})`, textShadow: '0 0 80px #00e676'}}>NOW YOU KNOW 🚁</div>
       <div style={{fontFamily: M, fontSize: 50, color: '#cfd8e3', marginTop: 30}}>what should I explain next? 👇</div>
       <div style={{marginTop: 40, fontFamily: G, fontWeight: 700, fontSize: 50, color: '#000', background: '#00e676', padding: '20px 54px', borderRadius: 100}}>follow the journey</div>
       <div style={{fontFamily: M, fontSize: 44, color: '#e0e6f1', marginTop: 26}}>{HANDLE}</div>
@@ -275,7 +276,7 @@ const Tag: React.FC = () => {
   const f = useCurrentFrame();
   const s = f / FPS;
   const t = T.find((x) => s >= x[0] && s < x[1]);
-  if (!t || s > 80.1) return null;
+  if (!t || s > 84.98) return null;
   const k = t[2] === 'K';
   return <div style={{position: 'absolute', top: 1330, left: 0, width: 1080, textAlign: 'center'}}>
     <span style={{fontFamily: G, fontWeight: 700, fontSize: 40, color: '#fff', background: k ? ORANGE : '#00a152', padding: '8px 26px', borderRadius: 30}}>{k ? '🧒 KID' : '💻 IT GUY'}</span>
@@ -283,7 +284,7 @@ const Tag: React.FC = () => {
 };
 
 export const Day3: React.FC = () => {
-  const cuts = [0, 3.6, 8.88, 13.44, 21.52, 29.12, 36.16, 46.08, 50.88, 59.4, 68.12, 75.72, 86.5];
+  const cuts = [0, 3.6, 8.88, 13.44, 21.52, 29.12, 36.16, 46.08, 50.88, 64.28, 73, 80.6, 90.2];
   const scenes: React.FC[] = [Hover, Wing, Push, Twist, Plate, Shape, Move, Back, Flip, Spin, Gust, Happy];
   const f = useCurrentFrame();
   return <AbsoluteFill>
@@ -292,11 +293,10 @@ export const Day3: React.FC = () => {
       const from = sec(cuts[i]), dur = sec(cuts[i + 1]) - from;
       return <Sequence key={i} from={from} durationInFrames={dur}><C /></Sequence>;
     })}
-    {f < sec(80.1) ? <>
+    {f < sec(84.98) ? <>
       <Captions lines={KL} accent={ORANGE} font={A} top={1410} />
       <Captions lines={GL} accent="#00e676" font={A} top={1410} />
       <Tag />
-      <div style={{position: 'absolute', top: 60, right: 50, fontFamily: G, fontWeight: 700, fontSize: 44, color: '#000', background: '#00e676', padding: '10px 28px', borderRadius: 60}}>DAY 3</div>
       <div style={{position: 'absolute', top: 60, left: 50, fontFamily: G, fontWeight: 700, fontSize: 36, color: '#fff', background: INK, padding: '12px 26px', borderRadius: 60}}>HOW IT WORKS?</div>
     </> : null}
     <Progress color="#00e676" total={D3_FRAMES} />
