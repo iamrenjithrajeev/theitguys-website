@@ -42,7 +42,7 @@ export const Captions: React.FC<{lines: Line[]; accent: string; font: string; to
             color: active ? accent : dark ? '#1b1215' : '#fff', opacity: said ? 1 : 0.35,
             WebkitTextStroke: dark ? '0' : '3px #000', paintOrder: 'stroke fill',
             textShadow: dark ? 'none' : '0 6px 0 rgba(0,0,0,.55)',
-            transform: active ? 'translateY(-6px) scale(1.08)' : 'none', display: 'inline-block',
+            transform: active ? 'translateY(-6px)' : 'none', display: 'inline-block',
           }}>{w.t}</span>
         );
       })}
