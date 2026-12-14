@@ -1,16 +1,5 @@
-# Deploy settings for books.theitguys.online (Netlify project "theitguys-books").
-# Plain static files: nothing to build.
+# Only needed if this folder is ever hosted on Netlify again.
+# The live site (books.theitguys.online) is built by Cloudflare Pages from the books/ folder of this repo.
 [build]
   publish = "."
   command = ""
-
-[[headers]]
-  for = "/data/*"
-  [headers.values]
-    Cache-Control = "public, max-age=86400"
-
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"

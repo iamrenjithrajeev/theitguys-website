@@ -21,6 +21,15 @@ It's plain static HTML with no build step needed to deploy.
 
 It also works without any setup at `theitguys.online/books/`, because all links are relative.
 
+## Hosting
+
+books.theitguys.online is built by **Cloudflare Pages** (project `theitguys-books`) straight from this GitHub repo:
+
+- Root directory: `books`, no build command. Only changes inside `books/` start a new build.
+- Production branch: `claude/admiring-fermat-naatv3` for now. Once this is merged into `main`, change it to `main` (Cloudflare → Workers & Pages → theitguys-books → Settings → Builds).
+- Push a change and it's live in about a minute.
+- To move hosts later, point any static host (Netlify, Vercel, GitHub Pages) at the `books/` folder and change the `books` DNS record in Cloudflare. No build step is needed. `_headers` works on Cloudflare and Netlify.
+
 ## Accounts
 
 Readers can sign up with an email and password (or an emailed sign-in link). Their place in every book, bookmarks, finished chapters, reading days and settings are kept in their account. Suggestions are made from that record. Without an account, everything is still saved in the browser, and it's added to the account when they sign up.

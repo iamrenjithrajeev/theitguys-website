@@ -1,0 +1,6 @@
+# Response headers (Cloudflare Pages and Netlify both read this file).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+/data/*
+  Cache-Control: public, max-age=86400
