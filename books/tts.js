@@ -41,20 +41,26 @@ export function voiceLabel(v, n) {
 }
 
 // Score a voice: natural-sounding first, then a gentle, clear accent (British, then Indian, US, Australian).
+// Language of the book being read ('en', 'ml', 'hi'...). Voices are chosen to match it.
+let LANG = 'en';
+export function setLang(l) { LANG = (l || 'en').toLowerCase(); }
+export const getLang = () => LANG;
+const fits = (v) => v.lang.toLowerCase().replace('_', '-').startsWith(LANG);
+export const hasVoiceFor = (list) => list.some(fits);
 function score(v) {
   let s = 0;
   if (QUALITY.test(v.name)) s += 10;
   if (/google/i.test(v.name)) s += 5;
   if (/microsoft/i.test(v.name) && !QUALITY.test(v.name)) s -= 4; // the old Windows voices sound robotic
   if (/compact|espeak|robot/i.test(v.name)) s -= 8;
-  if (/en[-_]GB/i.test(v.lang)) s += 4; else if (/en[-_]IN/i.test(v.lang)) s += 3; else if (/en[-_](US|AU|IE|NZ)/i.test(v.lang)) s += 2;
-  if (!/^en/i.test(v.lang)) s -= 20;
+  if (LANG === 'en') { if (/en[-_]GB/i.test(v.lang)) s += 4; else if (/en[-_]IN/i.test(v.lang)) s += 3; else if (/en[-_](US|AU|IE|NZ)/i.test(v.lang)) s += 2; }
+  if (!fits(v)) s -= 20;
   return s;
 }
 
 // The best voice of the chosen kind ('female' or 'male'); falls back to the best English voice.
 export function pickVoice(list, gender) {
-  const en = list.filter((v) => /^en/i.test(v.lang));
+  const en = list.filter(fits);
   const of = en.filter((v) => genderOf(v) === gender);
   const pool = of.length ? of : en.length ? en : list;
   return [...pool].sort((a, b) => score(b) - score(a))[0] || null;
@@ -64,7 +70,7 @@ export function bestVoice(list, wanted) {
   return pickVoice(list, 'female');
 }
 export function voiceOptions(list, gender) {
-  return list.filter((v) => /^en/i.test(v.lang) && (!gender || genderOf(v) === gender)).sort((a, b) => score(b) - score(a));
+  return list.filter((v) => fits(v) && (!gender || genderOf(v) === gender)).sort((a, b) => score(b) - score(a));
 }
 
 // Split text into sentences, each with the pause that should follow it.

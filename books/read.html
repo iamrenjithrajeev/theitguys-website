@@ -16,7 +16,7 @@
   <a class="brand" href="./" id="brand"></a>
   <span class="title" id="topTitle"></span>
   <span class="spacer"></span>
-  <button class="btn ghost sm easy-btn" id="easyBtn" aria-pressed="false" title="Rewrite this chapter in easier English, keeping the author's style">Easier English</button>
+  <button class="btn ghost sm easy-btn" id="easyBtn" aria-pressed="false" title="Read in easier English, Malayalam or Hindi, keeping the author's style">Read in…</button>
   <button class="icon-btn" id="bmBtn" title="Bookmark this spot" aria-label="Bookmark this spot"></button>
   <div class="acct" id="acct"></div>
   <span class="progress-line" id="pline"></span>
@@ -67,9 +67,9 @@
 
 <script type="module">
 import { book, getState, setProgress, addBookmark, removeBookmark, setPref, getPref, onChange, mountAccount, mins, esc, cover, ICON, brandHTML, toast, keepAwake, briefs } from './app.js?v=287767';
-import { createEasy } from './easy.js?v=287767';
+import { createEasy, mountMenu, SPEECH_LANG, MODES } from './easy.js?v=287767';
 import { wordAt, showCard, closeCard } from './dict.js?v=287767';
-import { supported, createSpeaker } from './tts.js?v=287767';
+import { supported, createSpeaker, setLang, hasVoiceFor } from './tts.js?v=287767';
 import { setupPlayer } from './player-ui.js?v=287767';
 
 mountAccount(document.getElementById('acct'));
@@ -88,10 +88,17 @@ try { B = await book(slug); } catch (e) {
   art.innerHTML = '<h1>Book not found</h1><p><a href="./">Back to the library</a></p>';
   throw e;
 }
-document.title = B.title + ' | The IT Guys Books';
+document.title = (B.title_en ? B.title + ' (' + B.title_en + ')' : B.title) + ' | The IT Guys Books';
+const LANG = B.lang || 'en';
+setLang(LANG); art.lang = LANG;
+if (LANG !== 'en') {
+  document.documentElement.lang = LANG;
+  document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Malayalam:wght@400;600&family=Noto+Serif+Devanagari:wght@400;600&display=swap">');
+  document.getElementById('dictOn').closest('label').hidden = true;
+}
 document.getElementById('bookTitle').textContent = B.title;
 document.getElementById('sideCover').outerHTML = cover(B);
-document.getElementById('bookBy').textContent = B.author + (B.translator ? ', translated by ' + B.translator : '') + (B.year ? ' · ' + B.year : '');
+document.getElementById('bookBy').textContent = (B.author_en && B.author_en !== B.author ? B.author + ' (' + B.author_en + ')' : B.author) + (B.translator ? ', translated by ' + B.translator : '') + (B.year ? ' · ' + B.year : '');
 if (B.community) document.getElementById('bookBy').insertAdjacentHTML('beforeend', `<br><small>Shared by @${esc(B.shared_by || 'a reader')}</small>`);
 
 // ---------- chapters ----------
@@ -189,7 +196,7 @@ rateSel.value = String(getState().prefs.rate || 1);
 speaker.setRate(+rateSel.value);
 rateSel.onchange = () => { speaker.setRate(+rateSel.value); setPref('rate', +rateSel.value); };
 
-setupPlayer({ speaker, slug, narrBtn: document.getElementById('narr'), soundBtn: document.getElementById('sound'), voiceSelect: document.getElementById('voice2') });
+const player = setupPlayer({ speaker, slug, narrBtn: document.getElementById('narr'), soundBtn: document.getElementById('sound'), voiceSelect: document.getElementById('voice2') });
 
 // ---------- tap a word: meaning + paragraph actions ----------
 function paraActions(i) {
@@ -208,13 +215,13 @@ art.addEventListener('click', (e) => {
   e.stopPropagation();
   const i = +p.dataset.i;
   const rectOf = (r) => r.getBoundingClientRect();
-  if (sel && /^[A-Za-z'’-]+$/.test(sel) && getPref('dict')) {
+  if (sel && /^[A-Za-z'’-]+$/.test(sel) && getPref('dict') && LANG === 'en') {
     const range = getSelection().getRangeAt(0);
     showCard({ word: sel, range, rect: rectOf(range), actions: paraActions(i) });
     return;
   }
   if (sel) return;
-  const hit = getPref('dict') ? wordAt(e.clientX, e.clientY) : null;
+  const hit = getPref('dict') && LANG === 'en' && !(easy && easy.on && easy.mode !== 'simple') ? wordAt(e.clientX, e.clientY) : null;
   if (hit) { showCard({ word: hit.word, range: hit.range, rect: hit.rect, actions: paraActions(i) }); return; }
   if (speaker.playing) { speaker.jump(i); return; }
   showCard({ word: '', rect: { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0 }, actions: paraActions(i) });
@@ -374,9 +381,22 @@ document.getElementById('about').addEventListener('click', (e) => {
 const easyBtn = document.getElementById('easyBtn');
 const easy = createEasy({
   paras: () => paras, key: () => slug + ':' + ci, book: B.title, startAt: () => speaker.index || 0,
-  onChange: (on) => { easyBtn.setAttribute('aria-pressed', String(on)); art.classList.toggle('easy-on', on); }
+  onChange: (mode) => {
+    easyBtn.setAttribute('aria-pressed', String(Boolean(mode))); art.classList.toggle('easy-on', Boolean(mode));
+    easyBtn.textContent = mode ? MODES[mode].split(' (')[0] : 'Read in…';
+    speaker.stop(); voiceFor(mode);
+    if (mode) toast(mode === 'simple' ? 'Rewriting in easier English. Same story, simpler words.' : 'Translating, keeping the author\u2019s style. Takes a few seconds per page.');
+  }
 });
-easyBtn.onclick = () => { easy.toggle(); if (easy.on) toast('Rewriting in easier English. Same story, simpler words.'); };
+mountMenu(easyBtn, easy, LANG === 'en' ? ['simple', 'ml', 'hi'] : LANG === 'ml' ? ['en', 'hi'] : ['en', 'ml']);
+// The narrator follows the language on screen.
+async function voiceFor(mode) {
+  const l = mode ? SPEECH_LANG[mode] : LANG;
+  setLang(l);
+  const p = await player; p.reapply();
+  if (l !== 'en' && !hasVoiceFor(p.voices())) toast((l === 'ml' ? 'Malayalam' : 'Hindi') + ' read-aloud needs a ' + (l === 'ml' ? 'Malayalam' : 'Hindi') + ' voice on your device. On Android: Settings › Text-to-speech › Google › install the language.');
+}
+if (LANG !== 'en') voiceFor('');
 
 // ---------- start ----------
 const saved = getState().progress[slug];

@@ -12,6 +12,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%2316181d'/><text x='9.5' y='23' font-size='19' font-family='Georgia' font-style='italic' fill='%23fbfaf7'>B</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Malayalam:wght@500;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap">
 <link rel="stylesheet" href="style.css?v=287767">
 <script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(p.size)document.documentElement.style.setProperty('--read-size',p.size+'px')}catch(e){}</script>
 </head>
@@ -69,6 +70,7 @@
 
   <section class="block reveal" id="library">
     <div class="sec-head"><div><h2>The library</h2><p id="libSub">Every book is free, complete and yours to keep reading.</p></div></div>
+    <div class="seg langs" id="langs" role="group" aria-label="Language"><button data-l="" aria-pressed="true">All</button><button data-l="en" aria-pressed="false">English</button><button data-l="ml" aria-pressed="false" lang="ml">മലയാളം</button><button data-l="hi" aria-pressed="false" lang="hi">हिन्दी</button></div>
     <div class="grid" id="grid"></div>
   </section>
 
@@ -76,6 +78,8 @@
     <div class="sec-head"><div><h2>Shared by readers</h2><p>Free books other readers loved, checked by us before they go on the shelf.</p></div><a class="btn ghost sm" href="share.html">Share a book</a></div>
     <div class="recs" id="commList"><p class="empty">Nothing here yet. Be the first to <a href="share.html">share a free book you loved</a>.</p></div>
   </section>
+
+  <section class="block"><a class="signup-band" href="learn.html" style="text-decoration:none;color:inherit"><div><h2>Want to learn a skill?</h2><p>Ethical hacking, coding, farming, science: the best free and legal books and courses, hand-picked.</p></div><span class="btn ghost">Learn for free →</span></a></section>
 
   <section class="block" id="joinBlock" hidden>
     <div class="signup-band"><div><h2>Never lose your place again</h2><p>A free account keeps your progress, bookmarks and settings on every device, and suggests what to read next.</p></div>
@@ -86,11 +90,11 @@
     <div class="features" id="features"></div>
   </section>
 
-  <div class="notice reveal">Every book here is in the public domain. We use the carefully proofread, free editions from
-    <a href="https://standardebooks.org" rel="noopener">Standard Ebooks</a>. <a href="legal.html">How we choose books, and copyright</a>.</div>
+  <div class="notice reveal">Every book here is in the public domain. English books come from the carefully proofread, free editions of
+    <a href="https://standardebooks.org" rel="noopener">Standard Ebooks</a>; Malayalam and Hindi books from the volunteers of <a href="https://ml.wikisource.org" rel="noopener">Wikisource</a>. <a href="legal.html">How we choose books, and copyright</a>.</div>
 </main>
 
-<footer><div class="wrap"><span>A free reading project by <a href="https://theitguys.online">The IT Guys</a>.</span><span><a href="account.html">My reading</a> · <a href="legal.html">Copyright &amp; sources</a> · <a href="my-pdf.html">Listen to your own PDF</a></span></div></footer>
+<footer><div class="wrap"><span>A free reading project by <a href="https://theitguys.online">The IT Guys</a>.</span><span><a href="account.html">My reading</a> · <a href="learn.html">Learn for free</a> · <a href="share.html">Share a book</a> · <a href="legal.html">Copyright &amp; sources</a> · <a href="my-pdf.html">Listen to your own PDF</a></span></div></footer>
 
 <script type="module">
 import { catalog, getState, mountAccount, onChange, mins, esc, book, cover, ICON, brandHTML, stickyHeader, recommend, initAccounts, accountsOn, openSignIn, communityBooks } from './app.js?v=287767';
@@ -128,11 +132,19 @@ function pct(b) {
   if (!pr) return 0;
   return Math.max(1, Math.min(100, Math.round((b.chapters.slice(0, pr.c).reduce((n, c) => n + c.words, 0) / b.words) * 100)));
 }
+let langF = '';
+document.getElementById('langs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-l]'); if (!b) return;
+  langF = b.dataset.l;
+  document.querySelectorAll('#langs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  renderGrid();
+});
 function renderGrid(list = books) {
+  list = list.filter((b) => !langF || (b.lang || 'en') === langF);
   document.getElementById('grid').innerHTML = list.map((b) => {
     const p = pct(b);
     return `<a class="book" href="${resume(b)}">${cover(b)}
-      <h3>${esc(b.title)}</h3><div class="by">${esc(b.author)}</div>
+      <h3${b.lang ? ` lang="${b.lang}"` : ''}>${esc(b.title)}</h3>${b.title_en ? `<div class="by">${esc(b.title_en)}</div>` : ''}<div class="by">${esc(b.author_en || b.author)}</div>
       <div class="desc">${esc(b.about)}</div>
       <div class="facts"><span>${b.chapters.length} chapters</span><span>${mins(b.words)}</span>${p ? `<span>${p}% read</span>` : ''}</div>
       ${p ? `<div class="bar"><i style="width:${p}%"></i></div>` : ''}</a>`;

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn for free | Books by The IT Guys</title>
+<meta name="description" content="Free, legal books and courses on ethical hacking, programming, farming, science and more.">
+<meta name="theme-color" content="#fbfaf7">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%2316181d'/><text x='9.5' y='23' font-size='19' font-family='Georgia' font-style='italic' fill='%23fbfaf7'>B</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
+<link rel="stylesheet" href="style.css?v=287767">
+<script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./" id="brand"></a>
+  <span class="spacer"></span>
+  <a class="btn ghost sm hide-sm" href="./#library">Library</a>
+  <div class="acct" id="acct"></div>
+</div></header>
+<main class="wrap me">
+  <section class="me-hero"><div>
+    <span class="eyebrow">Free and legal</span>
+    <h1>Learn a skill for free</h1>
+    <p class="lede">Modern books on hacking, coding or farming are still under copyright, so we can't copy them here. But many experts give their work away for free. These are the best official free sources, each from the people who made it.</p>
+    <div class="seg" id="topics"></div>
+  </div></section>
+  <section class="block" id="list"></section>
+  <div class="notice">Links open the official site of each book or course. Found a great free resource? <a href="share.html">Share it</a>, or tell us.</div>
+</main>
+<script type="module">
+import { mountAccount, brandHTML, esc } from './app.js?v=287767';
+document.getElementById('brand').innerHTML = brandHTML();
+mountAccount(document.getElementById('acct'));
+const T = [
+  ['security', 'Ethical hacking & security', [
+    ['PortSwigger Web Security Academy', 'Free hands-on labs for every major web hacking technique, from the makers of Burp Suite.', 'https://portswigger.net/web-security', 'Course'],
+    ['OWASP Web Security Testing Guide', 'The professional guide to testing websites for security holes. Free, open licence.', 'https://owasp.org/www-project-web-security-testing-guide/', 'Book'],
+    ['OWASP Top 10', 'The ten most common web security risks, explained with examples and fixes.', 'https://owasp.org/Top10/', 'Guide'],
+    ['Hacker101', 'Free video lessons and capture-the-flag practice from HackerOne.', 'https://www.hacker101.com/', 'Course'],
+    ['OverTheWire wargames', 'Learn Linux and hacking by solving levels in your terminal. Start with “Bandit”.', 'https://overthewire.org/wargames/', 'Practice'],
+    ['Security Engineering (Ross Anderson)', 'The classic textbook on building secure systems. The author made chapters free to read.', 'https://www.cl.cam.ac.uk/~rja14/book.html', 'Book'],
+  ]],
+  ['code', 'Programming & Linux', [
+    ['The Linux Command Line', 'William Shotts’ full book on using the terminal, free as a PDF.', 'https://linuxcommand.org/tlcl.php', 'Book'],
+    ['Automate the Boring Stuff with Python', 'Learn Python by automating everyday tasks. Free to read online.', 'https://automatetheboringstuff.com/', 'Book'],
+    ['Eloquent JavaScript', 'A complete, friendly book on JavaScript and programming, free online.', 'https://eloquentjavascript.net/', 'Book'],
+    ['Pro Git', 'Everything about Git, the tool every developer uses. Free and openly licensed.', 'https://git-scm.com/book', 'Book'],
+    ['Harvard CS50', 'Harvard’s famous introduction to computer science, free online.', 'https://cs50.harvard.edu/', 'Course'],
+  ]],
+  ['farming', 'Agriculture & farming', [
+    ['Farmers of Forty Centuries (F. H. King, 1911)', 'A classic study of how farmers in Asia kept soil fertile for 4,000 years. Public domain.', 'https://www.gutenberg.org/ebooks/5350', 'Book'],
+    ['e-Courses for agriculture (ICAR)', 'Free university course notes from India’s agricultural research council: soil, crops, horticulture, dairy and more.', 'http://ecoursesonline.iasri.res.in/', 'Course'],
+    ['Vikaspedia: Agriculture', 'Government of India’s free guides for farmers, in Malayalam, Hindi and other Indian languages.', 'https://vikaspedia.in/agriculture', 'Guide'],
+    ['FAO publications', 'Free books and guides from the UN Food and Agriculture Organization on crops, fish, water and soil.', 'https://www.fao.org/publications', 'Library'],
+    ['Kerala Agricultural University', 'Crop guides for Kerala, including the “Package of Practices” for farmers.', 'https://kau.in/', 'Guide'],
+  ]],
+  ['school', 'School & science', [
+    ['NCERT textbooks', 'Every official Indian school textbook, class 1 to 12, free in English and Hindi.', 'https://ncert.nic.in/textbook.php', 'Books'],
+    ['OpenStax', 'Free college textbooks in physics, biology, maths, economics and more, openly licensed.', 'https://openstax.org/', 'Books'],
+    ['Khan Academy', 'Free lessons in maths, science and more, some in Hindi.', 'https://www.khanacademy.org/', 'Course'],
+  ]],
+];
+const topics = document.getElementById('topics'), list = document.getElementById('list');
+topics.innerHTML = '<button data-t="" aria-pressed="true">All</button>' + T.map(([k, n]) => `<button data-t="${k}" aria-pressed="false">${esc(n.split(' & ')[0])}</button>`).join('');
+const draw = (f) => { list.innerHTML = T.filter(([k]) => !f || k === f).map(([k, n, items]) => `<h2 class="learn-h">${esc(n)}</h2><div class="learn">${items.map(([t, d, u, kind]) => `<a class="panel learn-c" href="${u}" target="_blank" rel="noopener"><span class="tag">${kind}</span><h3>${esc(t)}</h3><p>${esc(d)}</p><small>${esc(new URL(u).hostname.replace('www.', ''))} ↗</small></a>`).join('')}</div>`).join(''); };
+topics.onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; topics.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(b.dataset.t); };
+draw('');
+</script>
+</body>
+</html>

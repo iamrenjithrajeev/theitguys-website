@@ -17,7 +17,7 @@ export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelec
   // The voice to use for a gender. When the device has no voice of that kind we take a
   // different voice and lower the pitch for a man, so the switch still does something.
   function resolve(g = gender()) {
-    const named = getPref('voice') && list.find((v) => v.name === getPref('voice'));
+    const named = getPref('voice') && voiceOptions(list).find((v) => v.name === getPref('voice'));
     if (named) return { v: named, pitch: genderOf(named) === 'female' && g === 'male' ? 0.78 : 0.96 };
     const own = voiceOptions(list, g);
     if (own.length) return { v: own[0], pitch: 0.96 };
@@ -139,5 +139,5 @@ export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelec
     menu.querySelector('input').oninput = (ev) => { setLevel(+ev.target.value); setPref('soundLevel', +ev.target.value); };
   };
   document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) close(); });
-  return { startSound: start, soundPlaying };
+  return { startSound: start, soundPlaying, reapply: () => apply(false), voices: () => list };
 }

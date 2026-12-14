@@ -456,7 +456,7 @@ const SLUGS = ['meditations', 'art-of-war', 'the-prince', 'sherlock-holmes', 'st
 export function cover(b) {
   const n = SLUGS.indexOf(b.slug);
   const i = (n < 0 ? b.title.length : n) % 6;
-  return `<div class="cv p${i}" style="--c:${b.color}" aria-hidden="true"><span class="ca">${esc(b.author)}</span><span class="ct">${esc(b.title)}</span><span class="rule"></span><span class="cy">${esc(b.year)}</span></div>`;
+  return `<div class="cv p${i}" style="--c:${b.color}" aria-hidden="true"><span class="ca">${esc(b.author)}</span><span class="ct"${b.lang ? ` lang="${b.lang}"` : ""}>${esc(b.title)}</span><span class="rule"></span><span class="cy">${esc(b.year)}</span></div>`;
 }
 const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const ICON = {

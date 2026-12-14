@@ -1,6 +1,7 @@
 // Builds books/data/*.json from Standard Ebooks source repos (public-domain texts, CC0 editions).
 // Run: node books/tools/build-books.mjs
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { BOOKS } from './books.config.mjs';
 
 const RAW = 'https://raw.githubusercontent.com/standardebooks/';
@@ -83,8 +84,20 @@ async function build(book) {
     chapters: chapters.map((c) => ({ title: c.title, words: c.words })) };
 }
 
+// Books already built are reused unless you pass --all. Other books in the catalog
+// (Malayalam and Hindi ones from build-wikisource.py) are kept.
+const ALL = process.argv.includes('--all');
+const fromFile = async (slug) => {
+  const d = JSON.parse(await readFile(new URL('../data/' + slug + '.json', import.meta.url), 'utf8'));
+  return { slug: d.slug, title: d.title, author: d.author, translator: d.translator, year: d.year, about: d.about, tags: d.tags, color: d.color,
+    words: d.chapters.reduce((n, c) => n + c.words, 0), chapters: d.chapters.map((c) => ({ title: c.title, words: c.words })) };
+};
 await mkdir(new URL('../data/', import.meta.url), { recursive: true });
-const catalog = [];
-for (const b of BOOKS) catalog.push(await build(b));
-await writeFile(new URL('../data/catalog.json', import.meta.url), JSON.stringify(catalog));
+const built = [];
+for (const b of BOOKS) built.push(!ALL && existsSync(new URL('../data/' + b.slug + '.json', import.meta.url)) ? await fromFile(b.slug) : await build(b));
+const catPath = new URL('../data/catalog.json', import.meta.url);
+const old = existsSync(catPath) ? JSON.parse(await readFile(catPath, 'utf8')) : [];
+const mine = new Set(built.map((b) => b.slug));
+const catalog = built.concat(old.filter((b) => !mine.has(b.slug)));
+await writeFile(catPath, JSON.stringify(catalog));
 console.log('catalog written:', catalog.length, 'books');

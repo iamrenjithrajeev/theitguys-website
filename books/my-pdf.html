@@ -25,7 +25,7 @@
   <a class="brand" href="./" id="brand"></a>
   <span class="title" id="topTitle">Your own PDF</span>
   <span class="spacer"></span>
-  <button class="btn ghost sm easy-btn" id="easyBtn" aria-pressed="false" hidden title="Rewrite this page in easier English, keeping the author's style">Easier English</button>
+  <button class="btn ghost sm easy-btn" id="easyBtn" aria-pressed="false" hidden title="Read in easier English, Malayalam or Hindi, keeping the author's style">Read in…</button>
   <button class="btn ghost sm" id="closeBook" hidden>Close book</button>
 </div></header>
 
@@ -80,11 +80,11 @@
 
 <script type="module">
 import { getState, setPref, getPref, applyTheme, esc, ICON, brandHTML, toast, keepAwake, stickyHeader } from './app.js?v=287767';
-import { createSpeaker } from './tts.js?v=287767';
+import { createSpeaker, setLang, hasVoiceFor } from './tts.js?v=287767';
 import { setupPlayer } from './player-ui.js?v=287767';
 import { wordAt, showCard, closeCard } from './dict.js?v=287767';
 import { pageBlocks, title } from './pdftext.js?v=287767';
-import { createEasy } from './easy.js?v=287767';
+import { createEasy, mountMenu, SPEECH_LANG, MODES } from './easy.js?v=287767';
 applyTheme();
 const $ = (id) => document.getElementById(id);
 $('brand').innerHTML = brandHTML();
@@ -292,13 +292,16 @@ $('marks').addEventListener('click', (e) => {
 
 // ---------- listening ----------
 // Easier English for your own PDF: the text is sent only to be rewritten and is never stored on the server.
-let easy;
 const easyBtn = $('easyBtn');
-easyBtn.onclick = () => {
-  easy ||= createEasy({ paras: () => paras, key: () => 'pdf:' + bookId + ':' + pageIdx, book: bookName, privateText: true, startAt: () => speaker.index || 0,
-    onChange: (on) => { easyBtn.setAttribute('aria-pressed', String(on)); art.classList.toggle('easy-on', on); } });
-  easy.toggle();
-};
+const easy = createEasy({ paras: () => paras, key: () => 'pdf:' + bookId + ':' + pageIdx, book: () => bookName, privateText: true, startAt: () => speaker.index || 0,
+  onChange: async (mode) => {
+    easyBtn.setAttribute('aria-pressed', String(Boolean(mode))); art.classList.toggle('easy-on', Boolean(mode));
+    easyBtn.textContent = mode ? MODES[mode].split(' (')[0] : 'Read in…';
+    speaker.stop(); setLang(mode ? SPEECH_LANG[mode] : 'en');
+    const p = await player; p.reapply();
+    if (mode === 'ml' || mode === 'hi') { if (!hasVoiceFor(p.voices())) toast('To hear it read aloud, install a ' + (mode === 'ml' ? 'Malayalam' : 'Hindi') + ' voice: Android Settings › Text-to-speech › Google.'); else toast('Translating, keeping the author\u2019s style.'); }
+  } });
+mountMenu(easyBtn, easy, ['simple', 'ml', 'hi']);
 const speaker = createSpeaker({
   count: () => paras.length,
   text: (i) => paras[i]?.textContent,
@@ -328,7 +331,7 @@ $('next').onclick = () => speaker.jump(speaker.index + 1);
 document.addEventListener('keydown', (e) => { if (doc && e.code === 'Space' && !e.target.closest('input,select,button,a,.wcard')) { e.preventDefault(); speaker.toggle(); } });
 $('rate').value = String(getState().prefs.rate || 1); speaker.setRate(+$('rate').value);
 $('rate').onchange = () => { speaker.setRate(+$('rate').value); setPref('rate', +$('rate').value); };
-setupPlayer({ speaker, slug: 'pdf', narrBtn: $('narr'), soundBtn: $('sound') });
+const player = setupPlayer({ speaker, slug: 'pdf', narrBtn: $('narr'), soundBtn: $('sound') });
 
 // For the PDF, "end of chapter" in the sleep timer means the end of the current page.
 const STEPS = [0, 15, 30, 60, 'chapter'];
