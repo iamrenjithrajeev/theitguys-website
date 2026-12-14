@@ -211,7 +211,7 @@ art.addEventListener('click', (e) => {
     const a = ev.target.closest('button')?.dataset.a;
     if (a === 'listen') speaker.play(i);
     if (a === 'mark') bookmark(i);
-    if (a === 'link') { await navigator.clipboard?.writeText(location.origin + location.pathname + `?b=${slug}&c=${ci}&p=${i}`); }
+    if (a === 'link') { try { await navigator.clipboard.writeText(location.origin + location.pathname + `?b=${slug}&c=${ci}&p=${i}`); } catch (err) { /* clipboard not allowed here */ } }
     closePop();
   };
   e.stopPropagation();
@@ -236,9 +236,21 @@ addEventListener('scroll', () => {
 // ---------- bookmarks ----------
 function bookmark(i = speaker.index) {
   const text = paras[i]?.textContent || '';
-  const note = prompt('Add a note to this bookmark (optional):', '') ?? null;
-  if (note === null) return;
-  addBookmark({ slug, book: B.title, c: ci, p: i, chapter: B.chapters[ci].title, excerpt: text.slice(0, 140), note });
+  const d = document.createElement('dialog');
+  d.className = 'modal';
+  d.innerHTML = `<form method="dialog" class="signin"><h3>Add a bookmark</h3><p>“${esc(text.slice(0, 120))}…”</p>
+    <input type="text" placeholder="Add a note (optional)" maxlength="300" aria-label="Note">
+    <div class="row"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn accent" value="ok">Save bookmark</button></div></form>`;
+  document.body.appendChild(d);
+  d.querySelector('form').addEventListener('submit', (e) => {
+    if (e.submitter && e.submitter.value === 'ok') {
+      addBookmark({ slug, book: B.title, c: ci, p: i, chapter: B.chapters[ci].title, excerpt: text.slice(0, 140), note: d.querySelector('input').value.trim() });
+      paras[i]?.classList.add('bm');
+    }
+  });
+  d.addEventListener('close', () => d.remove());
+  d.showModal();
+  d.querySelector('input').focus();
 }
 document.getElementById('bmBtn').onclick = () => bookmark();
 function markBookmarks() {

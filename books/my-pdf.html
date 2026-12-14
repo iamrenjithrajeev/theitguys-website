@@ -101,7 +101,7 @@ async function renderShelf() {
 $('shelf').addEventListener('click', async (e) => {
   const o = e.target.closest('[data-open]'), d = e.target.closest('[data-del]');
   if (o) { const f = await idb(tx('readonly').get(o.dataset.open)); openPdf(f.id, f.name, f.data); }
-  if (d && confirm('Remove this PDF from this device?')) { await idb(tx('readwrite').delete(d.dataset.del)); renderShelf(); }
+  if (d) { await idb(tx('readwrite').delete(d.dataset.del)); renderShelf(); }
 });
 
 async function addFile(file) {
