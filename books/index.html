@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Books by The IT Guys | Great books to read or listen to, free</title>
+<meta name="description" content="Timeless books you can read or listen to for free. Start at any chapter, search inside every book, and pick up where you left off on any device.">
+<meta property="og:title" content="Books by The IT Guys">
+<meta property="og:description" content="Timeless books, free to read or listen to. Start at any chapter and pick up where you left off.">
+<meta name="theme-color" content="#fbfaf7">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%2316181d'/><text x='9.5' y='23' font-size='19' font-family='Georgia' font-style='italic' fill='%23fbfaf7'>B</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'));if(s&&s.prefs&&s.prefs.theme)document.documentElement.dataset.theme=s.prefs.theme}catch(e){}</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./" id="brand"></a>
+  <span class="spacer"></span>
+  <a class="btn ghost sm hide-sm" href="my-pdf.html">Listen to your own PDF</a>
+  <div class="acct" id="acct"></div>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <span class="eyebrow">Free · No ads · No sign-up needed</span>
+      <h1>Great books.<br>Read them, or <i>let them read to you.</i></h1>
+      <p class="lede">A hand-picked library of books worth your time. Jump to any chapter, press play to listen like a podcast, and come back to exactly where you stopped.</p>
+      <div class="ctas">
+        <a class="btn accent" id="startBtn" href="#library"><span id="playIc"></span> Start listening</a>
+        <a class="btn ghost" href="#paths">Just the best chapters</a>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="fan" id="fan" aria-hidden="true"></div>
+  </section>
+
+  <div class="searchbar">
+    <span id="searchIc"></span>
+    <label class="sr" for="q">Search books, chapters and topics</label>
+    <input id="q" type="search" placeholder="Search books, chapters or topics: anger, habits, deception…" autocomplete="off">
+    <kbd class="hide-sm">/</kbd>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="searchres" id="searchBlock" hidden>
+    <h2 id="searchTitle">Results</h2>
+    <div class="results" id="results"></div>
+    <p style="margin:10px 8px 4px"><button class="btn ghost sm" id="deep">Search every page of every book</button></p>
+    <div class="results" id="deepResults"></div>
+  </div>
+
+  <section class="block" id="continueBlock" hidden>
+    <div class="sec-head"><div><h2>Continue reading</h2><p>Right where you left off.</p></div></div>
+    <div class="continue" id="continue"></div>
+  </section>
+
+  <section class="block reveal" id="paths">
+    <div class="sec-head"><div><h2>Don't have time for a whole book?</h2><p>Hand-picked chapters that get you the best ideas fast.</p></div></div>
+    <div class="paths" id="pathList"></div>
+  </section>
+
+  <section class="block reveal" id="library">
+    <div class="sec-head"><div><h2>The library</h2><p id="libSub">Every book is free, complete and yours to keep reading.</p></div></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="block reveal">
+    <div class="features" id="features"></div>
+  </section>
+
+  <div class="notice reveal">Every book here is in the public domain. We use the carefully proofread, free editions from
+    <a href="https://standardebooks.org" rel="noopener">Standard Ebooks</a>. <a href="legal.html">How we choose books, and copyright</a>.</div>
+</main>
+
+<footer><div class="wrap"><span>A free reading project by <a href="https://theitguys.online">The IT Guys</a>.</span><span><a href="legal.html">Copyright &amp; sources</a> · <a href="my-pdf.html">Listen to your own PDF</a></span></div></footer>
+
+<script type="module">
+import { catalog, getState, mountAccount, onChange, mins, esc, book, cover, ICON, brandHTML, stickyHeader } from './app.js';
+
+document.getElementById('brand').innerHTML = brandHTML();
+document.getElementById('playIc').outerHTML = ICON.headphones;
+document.getElementById('searchIc').outerHTML = ICON.search;
+stickyHeader();
+mountAccount(document.getElementById('acct'));
+
+const [books, paths] = await Promise.all([catalog(), fetch('data/paths.json').then((r) => r.json())]);
+const bySlug = Object.fromEntries(books.map((b) => [b.slug, b]));
+const link = (slug, c, p) => 'read.html?b=' + slug + '&c=' + c + (p ? '&p=' + p : '');
+const resume = (b) => { const pr = getState().progress[b.slug]; return link(b.slug, pr ? pr.c : 0, pr ? pr.p : 0); };
+
+// Hero
+const totalWords = books.reduce((n, b) => n + b.words, 0);
+document.getElementById('stats').innerHTML = `<span><b>${books.length}</b>books</span><span><b>${books.reduce((n, b) => n + b.chapters.length, 0)}</b>chapters</span><span><b>${Math.round(totalWords / 150 / 60)}h</b>of listening</span>`;
+const fanBooks = ['sherlock-holmes', 'meditations', 'art-of-war', 'the-prince'].map((s) => bySlug[s]).filter(Boolean);
+document.getElementById('fan').innerHTML = fanBooks.map((b) => `<div class="bk">${cover(b)}</div>`).join('') +
+  `<div class="wave"><span class="pbtn">${ICON.play}</span><span class="bars">${'<i></i>'.repeat(14)}</span><span>Now reading · <b>Meditations</b></span></div>`;
+document.getElementById('startBtn').href = link('meditations', 0);
+
+// Features
+const feats = [
+  [ICON.headphones, 'Listen like a podcast', 'Press play and any book is read aloud. Change the speed and voice, and it carries on to the next chapter.'],
+  [ICON.layers, 'Start anywhere', 'Every book is split into chapters. Jump straight to the one you care about.'],
+  [ICON.bookmark, 'Bookmarks and notes', 'Mark a paragraph, add a note, and find it again later.'],
+  [ICON.sync, 'Pick up on any device', 'Your place is saved automatically. Sign in to carry it to your phone or laptop.']
+];
+document.getElementById('features').innerHTML = feats.map(([ic, h, p]) => `<div class="feat"><div class="ic">${ic}</div><h3>${h}</h3><p>${p}</p></div>`).join('');
+
+function pct(b) {
+  const pr = getState().progress[b.slug];
+  if (!pr) return 0;
+  return Math.max(1, Math.min(100, Math.round((b.chapters.slice(0, pr.c).reduce((n, c) => n + c.words, 0) / b.words) * 100)));
+}
+function renderGrid(list = books) {
+  document.getElementById('grid').innerHTML = list.map((b) => {
+    const p = pct(b);
+    return `<a class="book" href="${resume(b)}">${cover(b)}
+      <h3>${esc(b.title)}</h3><div class="by">${esc(b.author)}</div>
+      <div class="desc">${esc(b.about)}</div>
+      <div class="facts"><span>${b.chapters.length} chapters</span><span>${mins(b.words)}</span>${p ? `<span>${p}% read</span>` : ''}</div>
+      ${p ? `<div class="bar"><i style="width:${p}%"></i></div>` : ''}</a>`;
+  }).join('');
+}
+function renderContinue() {
+  const prog = Object.entries(getState().progress).filter(([s]) => bySlug[s]).sort((a, b) => b[1].t - a[1].t).slice(0, 6);
+  document.getElementById('continueBlock').hidden = !prog.length;
+  document.getElementById('continue').innerHTML = prog.map(([s, pr]) => {
+    const b = bySlug[s];
+    return `<a class="cont" href="${link(s, pr.c, pr.p)}">${cover(b)}<div><strong>${esc(b.title)}</strong><small>${esc(b.chapters[pr.c]?.title || '')}</small><div class="bar"><i style="width:${pct(b)}%"></i></div></div><span class="play" style="width:42px;height:42px;flex-basis:42px">${ICON.play}</span></a>`;
+  }).join('');
+}
+
+// Reading paths
+const pathColors = { mentalism: '#3346d3', calm: '#2f5d50', habits: '#b0612b', people: '#7a1e2c' };
+document.getElementById('pathList').innerHTML = paths.map((p) => {
+  const steps = p.steps.filter((s) => bySlug[s.book]?.chapters[s.chapter]);
+  const words = steps.reduce((n, s) => n + bySlug[s.book].chapters[s.chapter].words, 0);
+  return `<div class="path" id="path-${p.id}" style="--pc:${pathColors[p.id] || 'var(--accent)'}">
+    <span class="tag">Reading path · ${steps.length} chapters</span><h3>${esc(p.title)}</h3><p>${esc(p.intro)}</p><ol>${steps.map((s) => {
+      const b = bySlug[s.book], ch = b.chapters[s.chapter];
+      return `<li><a href="${link(s.book, s.chapter)}"><strong>${esc(ch.title)}</strong><small>${esc(s.why)}</small><span class="meta">${esc(b.title)} · ${mins(ch.words)}</span></a></li>`;
+    }).join('')}</ol><div class="total"><span>About ${mins(words)} in total</span><a class="btn sm" href="${link(steps[0].book, steps[0].chapter)}">Start ${ICON.arrow}</a></div></div>`;
+}).join('');
+
+// Topic chips
+const tagCount = books.flatMap((b) => b.tags).reduce((m, t) => (m[t] = (m[t] || 0) + 1, m), {});
+const tags = Object.keys(tagCount).filter((t) => tagCount[t] > 1).sort();
+const chips = document.getElementById('chips');
+chips.innerHTML = '<button class="chip" aria-pressed="true" data-t="">All books</button>' + tags.map((t) => `<button class="chip" aria-pressed="false" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+chips.addEventListener('click', (e) => {
+  const btn = e.target.closest('.chip'); if (!btn) return;
+  chips.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === btn)));
+  const t = btn.dataset.t;
+  const list = t ? books.filter((b) => b.tags.includes(t)) : books;
+  renderGrid(list);
+  document.getElementById('libSub').textContent = t ? `${list.length} book${list.length > 1 ? 's' : ''} about ${t}` : 'Every book is free, complete and yours to keep reading.';
+  document.getElementById('library').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+// Search
+const q = document.getElementById('q');
+const reEsc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const hl = (text, words) => words.reduce((out, w) => out.replace(new RegExp('(' + reEsc(esc(w)) + ')', 'ig'), '<mark>$1</mark>'), esc(text));
+function search() {
+  const term = q.value.trim().toLowerCase();
+  const block = document.getElementById('searchBlock');
+  document.getElementById('deepResults').innerHTML = '';
+  if (term.length < 2) { block.hidden = true; return; }
+  const words = term.split(/\s+/);
+  const has = (s) => words.every((w) => s.toLowerCase().includes(w));
+  const hits = [];
+  books.forEach((b) => {
+    if (has([b.title, b.author, b.tags.join(' '), b.about].join(' '))) hits.push(`<a class="result" href="${resume(b)}"><strong>${hl(b.title, words)}</strong> <small>· book by ${esc(b.author)}</small><br><small>${hl(b.about, words)}</small></a>`);
+    b.chapters.forEach((c, i) => { if (has(c.title)) hits.push(`<a class="result" href="${link(b.slug, i)}"><strong>${hl(c.title, words)}</strong><br><small>Chapter in ${esc(b.title)} · ${mins(c.words)}</small></a>`); });
+  });
+  paths.forEach((p) => { if (has(p.title + ' ' + p.intro + ' ' + p.steps.map((s) => s.why).join(' '))) hits.push(`<a class="result" href="#path-${p.id}"><strong>${hl(p.title, words)}</strong><br><small>Reading path · ${p.steps.length} chapters</small></a>`); });
+  document.getElementById('searchTitle').textContent = hits.length ? `${hits.length} result${hits.length > 1 ? 's' : ''} for “${q.value.trim()}”` : `No book or chapter called “${q.value.trim()}”. Try searching inside the books:`;
+  document.getElementById('results').innerHTML = hits.slice(0, 40).join('');
+  block.hidden = false;
+}
+q.addEventListener('input', search);
+addEventListener('keydown', (e) => { if (e.key === '/' && !e.target.closest('input,textarea,select')) { e.preventDefault(); q.focus(); } });
+document.getElementById('deep').addEventListener('click', async () => {
+  const term = q.value.trim(), low = term.toLowerCase(), out = document.getElementById('deepResults');
+  if (term.length < 3) { out.innerHTML = '<p class="empty">Type at least 3 letters.</p>'; return; }
+  out.innerHTML = '<p class="empty">Searching every page…</p>';
+  const hits = [];
+  for (const meta of books) {
+    const b = await book(meta.slug);
+    b.chapters.forEach((c, ci) => {
+      let pi = -1;
+      c.blocks.forEach((blk) => {
+        if (typeof blk !== 'string') return; pi++;
+        const at = blk.toLowerCase().indexOf(low);
+        if (at >= 0 && hits.length < 60) {
+          const snip = (at > 60 ? '…' : '') + blk.slice(Math.max(0, at - 60), at + term.length + 90) + '…';
+          hits.push(`<a class="result" href="${link(b.slug, ci, pi)}"><strong>${esc(c.title)}</strong> <small>· ${esc(b.title)}</small><br><small>${hl(snip, [low])}</small></a>`);
+        }
+      });
+    });
+  }
+  out.innerHTML = hits.length ? hits.join('') : '<p class="empty">Not found in any book.</p>';
+});
+
+renderGrid(); renderContinue();
+onChange(() => { renderGrid(); renderContinue(); });
+
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.08 });
+document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+</script>
+</body>
+</html>

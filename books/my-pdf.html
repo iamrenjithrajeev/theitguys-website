@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listen to your own PDF | The IT Guys Books</title>
+<meta name="description" content="Open a PDF you own and have it read aloud to you. The file never leaves your device.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%2316181d'/><text x='9.5' y='23' font-size='19' font-family='Georgia' font-style='italic' fill='%23fbfaf7'>B</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'));if(s&&s.prefs){document.documentElement.dataset.theme=s.prefs.theme||"light";document.documentElement.style.setProperty('--read-size',(s.prefs.size||20)+'px')}}catch(e){}</script>
+<style>
+.drop{display:block;border:2px dashed var(--line2);border-radius:24px;padding:56px 20px;text-align:center;background:var(--card);cursor:pointer;transition:border-color .2s,background .2s}.drop:hover{border-color:var(--accent)}.drop .ic{width:56px;height:56px;margin:0 auto 14px;border-radius:16px;background:var(--accent2);color:var(--accent);display:grid;place-items:center}.drop .ic svg{width:26px;height:26px}.drop strong{font-size:1.1rem}.pdfhero{padding:56px 0 28px;max-width:720px}.pdfhero h1{font-family:var(--serif);font-weight:500;font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.05;letter-spacing:-.02em;margin:16px 0 14px}.pdfhero h1 i{color:var(--accent)}.pdfhero p{color:var(--dim);font-size:1.1rem;margin:0}
+.drop.over{border-color:var(--accent)}
+.shelf{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.shelf .item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.shelf .item div{flex:1;min-width:0}
+.shelf small{color:var(--dim);display:block}
+</style>
+</head>
+<body>
+<header class="top reader-top"><div class="wrap" style="max-width:none">
+  <button class="icon-btn menu-btn" id="menu" aria-label="Pages and search" aria-expanded="false" hidden></button>
+  <a class="brand" href="./" id="brand"></a>
+  <span class="title" id="topTitle">Your own PDF</span>
+  <span class="spacer"></span>
+  <button class="btn ghost sm" id="closeBook" hidden>Close book</button>
+</div></header>
+
+<main class="wrap" id="start">
+  <section class="pdfhero">
+    <span class="eyebrow">Private · Stays on your device</span>
+    <h1>Listen to <i>your own</i> PDF</h1>
+    <p>Got a book as a PDF? Open it here and press play. It's read aloud using your device's own voice, and it remembers where you stopped. The file stays on your device and is never uploaded, so this is just for you.</p>
+  </section>
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="application/pdf,.pdf" class="sr">
+    <span class="ic" id="fileIc"></span><strong>Choose a PDF</strong><br><span class="acct-note">or drop it here</span>
+  </label>
+  <p class="empty" id="status" role="status"></p>
+  <div class="shelf" id="shelf"></div>
+  <p class="notice" style="margin-top:28px">Scanned PDFs (photos of pages) contain no text, so they can't be read aloud. If a page comes out empty, that's why. Only open books you own or that are free to use.</p>
+</main>
+
+<div class="reader" id="readerView" hidden>
+  <aside class="side" id="side">
+    <div class="side-book"><div><h2 id="bookTitle"></h2><p class="by" id="bookBy"></p></div></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="toc">Pages</button>
+      <button role="tab" aria-selected="false" data-tab="find">Search</button>
+    </div>
+    <nav class="toc" data-panel="toc" id="toc"></nav>
+    <div data-panel="find" hidden>
+      <input type="search" id="find" placeholder="Search inside this PDF" aria-label="Search inside this PDF">
+      <div class="results" id="findResults"></div>
+    </div>
+  </aside>
+  <main class="page"><article id="art"></article></main>
+</div>
+
+<div class="player" id="player" hidden><div class="in">
+  <button class="icon-btn" id="prev" aria-label="Previous paragraph"></button>
+  <button class="play" id="play" aria-label="Listen"></button>
+  <button class="icon-btn" id="next" aria-label="Next paragraph"></button>
+  <div class="info"><b id="pInfo"></b><span id="pSub">Tap any paragraph to start from there</span></div>
+  <select id="rate" title="Speed" aria-label="Speed"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1">1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>
+  <select id="voice" class="voice" title="Voice" aria-label="Voice"></select>
+</div></div>
+
+<script type="module">
+import { getState, setPref, applyTheme, esc, ICON, brandHTML } from './app.js';
+import { voices, bestVoice, createSpeaker } from './tts.js';
+applyTheme();
+document.getElementById('brand').innerHTML = brandHTML();
+['menu', 'prev', 'next', 'play'].forEach((id) => { document.getElementById(id).innerHTML = ICON[id === 'menu' ? 'menu' : id]; });
+document.getElementById('fileIc').innerHTML = ICON.file;
+
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+const POS = 'itg_books_pdf_pos';
+const $ = (id) => document.getElementById(id);
+const positions = () => { try { return JSON.parse(localStorage.getItem(POS)) || {}; } catch { return {}; } };
+
+// ---------- IndexedDB: keeps the PDF on this device so you can come back another day ----------
+const db = await new Promise((res, rej) => {
+  const r = indexedDB.open('itg_books_pdfs', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id' });
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+const tx = (mode) => db.transaction('files', mode).objectStore('files');
+const idb = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+
+async function renderShelf() {
+  const all = await idb(tx('readonly').getAll());
+  const pos = positions();
+  $('shelf').innerHTML = all.length ? '<h2 style="font-size:1.1rem;margin:20px 0 4px">On this device</h2>' + all.sort((a, b) => (pos[b.id]?.t || 0) - (pos[a.id]?.t || 0)).map((f) => `<div class="item"><div><strong>${esc(f.name)}</strong>
+    <small>${pos[f.id] ? 'Stopped on page ' + (pos[f.id].page + 1) + ' · ' + new Date(pos[f.id].t).toLocaleDateString() : 'Not started'}</small></div>
+    <button class="btn sm" data-open="${esc(f.id)}">${pos[f.id] ? 'Continue' : 'Open'}</button>
+    <button class="icon-btn" data-del="${esc(f.id)}" aria-label="Remove from this device">✕</button></div>`).join('') : '';
+}
+$('shelf').addEventListener('click', async (e) => {
+  const o = e.target.closest('[data-open]'), d = e.target.closest('[data-del]');
+  if (o) { const f = await idb(tx('readonly').get(o.dataset.open)); openPdf(f.id, f.name, f.data); }
+  if (d && confirm('Remove this PDF from this device?')) { await idb(tx('readwrite').delete(d.dataset.del)); renderShelf(); }
+});
+
+async function addFile(file) {
+  if (!file || !/pdf$/i.test(file.type || file.name)) { $('status').textContent = 'Please choose a PDF file.'; return; }
+  const data = await file.arrayBuffer();
+  const id = file.name + ':' + file.size;
+  await idb(tx('readwrite').put({ id, name: file.name.replace(/\.pdf$/i, ''), data }));
+  openPdf(id, file.name.replace(/\.pdf$/i, ''), data);
+}
+$('file').onchange = (e) => addFile(e.target.files[0]);
+const drop = $('drop');
+['dragover', 'dragenter'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+drop.addEventListener('drop', (e) => { e.preventDefault(); addFile(e.dataTransfer.files[0]); });
+renderShelf();
+
+// ---------- turn PDF pages into paragraphs ----------
+function pageParas(items) {
+  const lines = [];
+  let line = null;
+  for (const it of items) {
+    if (!('str' in it)) continue;
+    const y = Math.round(it.transform[5]), h = Math.abs(it.transform[3]) || 10;
+    if (!line || Math.abs(line.y - y) > h * 0.5) { line = { y, h, x: it.transform[4], text: '' }; lines.push(line); }
+    line.text += it.str + (it.hasEOL ? '' : '');
+  }
+  const paras = [];
+  let cur = '', prev = null;
+  for (const l of lines) {
+    const t = l.text.replace(/\s+/g, ' ').trim();
+    if (!t) { if (cur) { paras.push(cur); cur = ''; } prev = null; continue; }
+    const gap = prev ? prev.y - l.y : 0;
+    const newPara = !prev || gap > prev.h * 1.8 || (/[.!?:”"]$/.test(cur) && l.x > prev.x + 8);
+    if (newPara && cur) { paras.push(cur); cur = ''; }
+    cur = cur ? (cur.endsWith('-') ? cur.slice(0, -1) + t : cur + ' ' + t) : t;
+    prev = l;
+  }
+  if (cur) paras.push(cur);
+  return paras.filter((p) => !/^\d{1,4}$/.test(p)); // drop bare page numbers
+}
+
+let doc, pages = [], pageIdx = 0, paras = [], bookId = '', outline = [];
+const art = $('art');
+
+async function openPdf(id, name, data) {
+  $('status').textContent = 'Opening…';
+  const pdfjs = await import(PDFJS + 'pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
+  doc = await pdfjs.getDocument({ data: data.slice(0) }).promise;
+  bookId = id; pages = new Array(doc.numPages); outline = [];
+  try {
+    for (const o of (await doc.getOutline()) || []) {
+      const dest = typeof o.dest === 'string' ? await doc.getDestination(o.dest) : o.dest;
+      if (dest) outline.push({ title: o.title, page: await doc.getPageIndex(dest[0]) });
+    }
+  } catch { outline = []; }
+  $('start').hidden = true; $('readerView').hidden = false; $('player').hidden = false; $('menu').hidden = false; $('closeBook').hidden = false;
+  $('bookTitle').textContent = name; $('topTitle').textContent = name;
+  $('bookBy').textContent = doc.numPages + ' pages' + (outline.length ? ' · ' + outline.length + ' chapters' : '');
+  const pageLinks = Array.from({ length: doc.numPages }, (_, i) => `<a href="#" data-pg="${i}"><span>Page ${i + 1}</span></a>`).join('');
+  $('toc').innerHTML = (outline.length ? '<p class="empty">Chapters</p>' + outline.map((o) => `<a href="#" data-pg="${o.page}"><span>${esc(o.title)}</span><small>p. ${o.page + 1}</small></a>`).join('') + '<p class="empty">All pages</p>' : '') + pageLinks;
+  const saved = positions()[id];
+  await showPage(saved ? saved.page : 0, saved ? saved.p : 0);
+}
+$('closeBook').onclick = () => { speaker.stop(); location.reload(); };
+
+async function getPage(i) {
+  if (!pages[i]) { const pg = await doc.getPage(i + 1); pages[i] = pageParas((await pg.getTextContent()).items); }
+  return pages[i];
+}
+async function showPage(i, p = 0, keepPlaying = false) {
+  pageIdx = Math.max(0, Math.min(i, doc.numPages - 1));
+  const list = await getPage(pageIdx);
+  const chap = [...outline].reverse().find((o) => o.page <= pageIdx);
+  art.innerHTML = `<p class="kicker">${chap ? esc(chap.title) : 'Your PDF'}</p><h1 style="font-size:1.6em">Page ${pageIdx + 1}</h1><p class="sub">of ${doc.numPages} pages</p>` +
+    (list.length ? list.map((t, k) => `<p data-i="${k}">${esc(t)}</p>`).join('') : '<p class="empty" style="cursor:default">No text on this page (it may be a picture or a scan).</p>') +
+    `<div class="chapnav">${pageIdx > 0 ? `<button data-go="${pageIdx - 1}"><small>← Previous</small>Page ${pageIdx}</button>` : ''}${pageIdx < doc.numPages - 1 ? `<button class="nx" data-go="${pageIdx + 1}"><small>Next →</small>Page ${pageIdx + 2}</button>` : ''}</div>`;
+  paras = [...art.querySelectorAll('p[data-i]')];
+  $('toc').querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', String(+a.dataset.pg === pageIdx && a.textContent.startsWith('Page'))));
+  if (!keepPlaying) speaker.stop();
+  speaker.jump(Math.min(p, Math.max(0, paras.length - 1)));
+  if (p && paras[p]) paras[p].scrollIntoView({ block: 'center' }); else scrollTo({ top: 0 });
+  save(p);
+  $('pInfo').textContent = 'Page ' + (pageIdx + 1) + (chap ? ' · ' + chap.title : '');
+  getPage(pageIdx + 1).catch(() => {}); // get the next page ready
+}
+function save(p) {
+  const all = positions(); all[bookId] = { page: pageIdx, p, t: Date.now() };
+  localStorage.setItem(POS, JSON.stringify(all));
+}
+art.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]'); if (go) { showPage(+go.dataset.go); return; }
+  const p = e.target.closest('p[data-i]'); if (p && !getSelection().toString()) speaker.play(+p.dataset.i);
+});
+$('toc').addEventListener('click', (e) => { const a = e.target.closest('[data-pg]'); if (!a) return; e.preventDefault(); showPage(+a.dataset.pg); $('side').classList.remove('open'); });
+
+// ---------- listening ----------
+const speaker = createSpeaker({
+  count: () => paras.length,
+  text: (i) => paras[i]?.textContent,
+  onPara: (i) => {
+    paras.forEach((x) => x.classList.remove('now'));
+    const el = paras[i]; if (!el) return;
+    if (speaker.playing) {
+      el.classList.add('now'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); save(i); }
+    $('pSub').textContent = 'Paragraph ' + (i + 1) + ' of ' + paras.length;
+  },
+  onEnd: async () => {
+    // Skip empty pages and keep reading.
+    let n = pageIdx + 1;
+    while (n < doc.numPages && !(await getPage(n)).length) n++;
+    if (n < doc.numPages) { await showPage(n, 0, true); speaker.play(0); }
+  },
+  onState: (on) => { $('play').innerHTML = on ? ICON.pause : ICON.play; $('play').setAttribute('aria-label', on ? 'Pause' : 'Listen'); }
+});
+$('play').onclick = () => speaker.toggle();
+$('prev').onclick = () => speaker.jump(speaker.index - 1);
+$('next').onclick = () => speaker.jump(speaker.index + 1);
+document.addEventListener('keydown', (e) => { if (doc && e.code === 'Space' && !e.target.closest('input,select')) { e.preventDefault(); speaker.toggle(); } });
+$('rate').value = String(getState().prefs.rate || 1); speaker.setRate(+$('rate').value);
+$('rate').onchange = () => { speaker.setRate(+$('rate').value); setPref('rate', +$('rate').value); };
+voices().then((list) => {
+  if (!list.length) { $('voice').hidden = true; return; }
+  const chosen = bestVoice(list, getState().prefs.voice);
+  $('voice').innerHTML = list.map((v) => `<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+  if (chosen) { $('voice').value = chosen.name; speaker.setVoice(chosen); }
+  $('voice').onchange = () => { speaker.setVoice(list.find((v) => v.name === $('voice').value)); setPref('voice', $('voice').value); };
+});
+
+// ---------- search inside the PDF ----------
+let findTimer;
+$('find').addEventListener('input', () => {
+  clearTimeout(findTimer);
+  findTimer = setTimeout(async () => {
+    const term = $('find').value.trim().toLowerCase(), out = $('findResults');
+    if (term.length < 3) { out.innerHTML = '<p class="empty">Type at least 3 letters.</p>'; return; }
+    out.innerHTML = '<p class="empty">Searching…</p>';
+    const hits = [];
+    for (let i = 0; i < doc.numPages && hits.length < 60; i++) {
+      (await getPage(i)).forEach((t, k) => {
+        const at = t.toLowerCase().indexOf(term);
+        if (at >= 0 && hits.length < 60) hits.push(`<a class="result" href="#" data-pg="${i}" data-p="${k}"><small>Page ${i + 1}</small><br>${esc(t.slice(Math.max(0, at - 40), at))}<mark>${esc(t.substr(at, term.length))}</mark>${esc(t.slice(at + term.length, at + term.length + 60))}…</a>`);
+      });
+    }
+    out.innerHTML = hits.length ? hits.join('') : '<p class="empty">No matches.</p>';
+  }, 300);
+});
+$('findResults').addEventListener('click', (e) => { const a = e.target.closest('[data-pg]'); if (!a) return; e.preventDefault(); showPage(+a.dataset.pg, +a.dataset.p); $('side').classList.remove('open'); });
+
+// ---------- panels ----------
+$('menu').onclick = () => $('side').classList.toggle('open');
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tab]'); if (!t) return;
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === t)));
+  document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== t.dataset.tab; });
+});
+addEventListener('pagehide', () => speaker.stop());
+</script>
+</body>
+</html>

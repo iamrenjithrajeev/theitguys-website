@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading | The IT Guys Books</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%2316181d'/><text x='9.5' y='23' font-size='19' font-family='Georgia' font-style='italic' fill='%23fbfaf7'>B</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'));if(s&&s.prefs){document.documentElement.dataset.theme=s.prefs.theme||"light";document.documentElement.style.setProperty('--read-size',(s.prefs.size||20)+'px')}}catch(e){}</script>
+</head>
+<body>
+<header class="top reader-top"><div class="wrap" style="max-width:none;position:relative">
+  <button class="icon-btn menu-btn" id="menu" aria-label="Chapters and tools" aria-expanded="false"></button>
+  <a class="brand" href="./" id="brand"></a>
+  <span class="title" id="topTitle"></span>
+  <span class="spacer"></span>
+  <button class="icon-btn" id="bmBtn" title="Bookmark this spot" aria-label="Bookmark this spot"></button>
+  <div class="acct" id="acct"></div>
+  <span class="progress-line" id="pline"></span>
+</div></header>
+
+<div class="reader">
+  <aside class="side" id="side">
+    <div class="side-book"><span id="sideCover"></span><div><h2 id="bookTitle"></h2><p class="by" id="bookBy"></p></div></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="toc">Chapters</button>
+      <button role="tab" aria-selected="false" data-tab="find">Search</button>
+      <button role="tab" aria-selected="false" data-tab="marks">Bookmarks</button>
+      <button role="tab" aria-selected="false" data-tab="opts">Settings</button>
+    </div>
+    <nav class="toc" data-panel="toc" id="toc" aria-label="Chapters"></nav>
+    <div data-panel="find" hidden>
+      <input type="search" id="find" placeholder="Search inside this book" aria-label="Search inside this book">
+      <div class="results" id="findResults"></div>
+    </div>
+    <div data-panel="marks" class="bmlist" id="marks" hidden></div>
+    <div data-panel="opts" class="settings" hidden>
+      <label>Page colour <span class="swatches" id="theme"><button data-v="light" style="background:#fbfaf7" aria-label="Light"></button><button data-v="sepia" style="background:#f5eedf" aria-label="Sepia"></button><button data-v="dark" style="background:#111318" aria-label="Dark"></button></span></label>
+      <label>Text size <input type="range" id="size" min="15" max="28" step="1"></label>
+      <label>Voice <select id="voice2" class="voice"></select></label>
+      <p class="empty">Voices come from your phone or computer. On iPhone, Settings › Accessibility › Spoken Content › Voices lets you download better ones for free. On Windows and Android, the "Natural" or "Google" voices sound best.</p>
+    </div>
+  </aside>
+
+  <main class="page" id="page">
+    <article id="art" aria-live="off"><p class="empty">Loading…</p></article>
+  </main>
+</div>
+
+<div class="player" role="region" aria-label="Listen"><div class="in">
+  <button class="icon-btn" id="prev" aria-label="Previous paragraph" title="Previous paragraph"></button>
+  <button class="play" id="play" aria-label="Listen"></button>
+  <button class="icon-btn" id="next" aria-label="Next paragraph" title="Next paragraph"></button>
+  <div class="info"><b id="pInfo">Press play to listen</b><span id="pSub">or tap any paragraph to start from there</span><div class="pbar"><i id="pbar"></i></div></div>
+  <label class="sr" for="rate">Speed</label>
+  <select id="rate" title="Speed"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1">1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>
+  <label class="sr" for="voice">Voice</label>
+  <select id="voice" class="voice" title="Voice"></select>
+</div></div>
+
+<script type="module">
+import { book, getState, setProgress, addBookmark, removeBookmark, setPref, onChange, mountAccount, mins, esc, cover, ICON, brandHTML } from './app.js';
+import { supported, voices, bestVoice, createSpeaker } from './tts.js';
+
+mountAccount(document.getElementById('acct'));
+document.getElementById('brand').innerHTML = brandHTML();
+document.getElementById('menu').innerHTML = ICON.menu;
+document.getElementById('bmBtn').innerHTML = ICON.bookmark;
+document.getElementById('prev').innerHTML = ICON.prev;
+document.getElementById('next').innerHTML = ICON.next;
+document.getElementById('play').innerHTML = ICON.play;
+const params = new URLSearchParams(location.search);
+const slug = params.get('b') || 'meditations';
+const art = document.getElementById('art');
+let B, ci = 0, paras = [];
+
+try { B = await book(slug); } catch (e) {
+  art.innerHTML = '<h1>Book not found</h1><p><a href="./">Back to the library</a></p>';
+  throw e;
+}
+document.title = B.title + ' | The IT Guys Books';
+document.getElementById('bookTitle').textContent = B.title;
+document.getElementById('sideCover').outerHTML = cover(B);
+document.getElementById('bookBy').textContent = B.author + (B.translator ? ', translated by ' + B.translator : '') + ' · ' + B.year;
+
+// ---------- chapters ----------
+const toc = document.getElementById('toc');
+toc.innerHTML = B.chapters.map((c, i) => `<a href="?b=${slug}&c=${i}" data-c="${i}"><span class="n">${i + 1}</span><span>${esc(c.title)}</span><small>${mins(c.words)}</small></a>`).join('');
+toc.addEventListener('click', (e) => {
+  const a = e.target.closest('a'); if (!a) return;
+  e.preventDefault(); openChapter(+a.dataset.c, 0, true); closeSide();
+});
+
+function openChapter(c, p = 0, scrollTop = false, keepPlaying = false) {
+  ci = Math.max(0, Math.min(c, B.chapters.length - 1));
+  const ch = B.chapters[ci];
+  let pi = -1;
+  const body = ch.blocks.map((b) => (typeof b === 'string' ? `<p data-i="${++pi}"${pi === 0 && b.length > 120 ? ' class="dropcap"' : ''}>${esc(b)}</p>` : `<h3>${esc(b.h)}</h3>`)).join('');
+  const listenMins = Math.max(1, Math.round(ch.words / 150));
+  art.innerHTML = `<p class="kicker">Chapter ${ci + 1} of ${B.chapters.length}</p><h1>${esc(ch.title)}</h1><p class="sub">${esc(B.title)} · ${mins(ch.words)} to read · about ${listenMins} min to listen</p>${body}
+    <div class="chapnav">${ci > 0 ? `<a href="?b=${slug}&c=${ci - 1}" data-go="${ci - 1}"><small>← Previous</small>${esc(B.chapters[ci - 1].title)}</a>` : ''}
+    ${ci < B.chapters.length - 1 ? `<a class="nx" href="?b=${slug}&c=${ci + 1}" data-go="${ci + 1}"><small>Next chapter →</small>${esc(B.chapters[ci + 1].title)}</a>` : '<a class="nx" href="./"><small>You finished the book 🎉</small>Back to the library</a>'}</div>`;
+  paras = [...art.querySelectorAll('p[data-i]')];
+  const sv = getState().progress[slug];
+  toc.querySelectorAll('a').forEach((a) => { a.setAttribute('aria-current', String(+a.dataset.c === ci)); a.classList.toggle('done', +a.dataset.c < Math.max(ci, sv ? sv.c : 0)); });
+  toc.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  document.getElementById('topTitle').textContent = B.title + ' · ' + ch.title;
+  history.replaceState(null, '', `?b=${slug}&c=${ci}` + (p ? '&p=' + p : ''));
+  markBookmarks();
+  if (!keepPlaying) speaker.stop();
+  speaker.jump(Math.min(p, Math.max(0, paras.length - 1)));
+  if (scrollTop && !p) window.scrollTo({ top: 0 }); else if (paras[p]) paras[p].scrollIntoView({ block: 'center' });
+  setProgress(slug, ci, p);
+  updateInfo();
+}
+art.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]');
+  if (go) { e.preventDefault(); openChapter(+go.dataset.go, 0, true); }
+});
+
+// ---------- listening ----------
+const playBtn = document.getElementById('play');
+const speaker = createSpeaker({
+  count: () => paras.length,
+  text: (i) => paras[i]?.textContent,
+  onPara: (i) => {
+    paras.forEach((p) => p.classList.remove('now'));
+    const el = paras[i]; if (!el) return;
+    if (speaker.playing) {
+      el.classList.add('now');
+      const r = el.getBoundingClientRect();
+      if (r.top < 70 || r.bottom > innerHeight - 110) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      setProgress(slug, ci, i);
+    }
+    updateInfo();
+  },
+  onEnd: () => { if (ci < B.chapters.length - 1) { openChapter(ci + 1, 0, true, true); speaker.play(0); } },
+  onState: (on) => {
+    playBtn.innerHTML = on ? ICON.pause : ICON.play;
+    playBtn.setAttribute('aria-label', on ? 'Pause' : 'Listen');
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
+  }
+});
+function updateInfo() {
+  document.getElementById('pInfo').textContent = B.chapters[ci].title;
+  document.getElementById('pSub').textContent = paras.length ? `Paragraph ${speaker.index + 1} of ${paras.length}` : '';
+  document.getElementById('pbar').style.width = paras.length ? ((speaker.index + 1) / paras.length * 100) + '%' : '0';
+}
+if (!supported) {
+  playBtn.disabled = true;
+  document.getElementById('pInfo').textContent = 'Read-aloud is not supported in this browser';
+}
+playBtn.onclick = () => speaker.toggle();
+document.getElementById('prev').onclick = () => speaker.jump(speaker.index - 1);
+document.getElementById('next').onclick = () => speaker.jump(speaker.index + 1);
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input,select,textarea,dialog')) return;
+  if (e.code === 'Space') { e.preventDefault(); speaker.toggle(); }
+  if (e.key === 'ArrowRight' && e.shiftKey) speaker.jump(speaker.index + 1);
+  if (e.key === 'ArrowLeft' && e.shiftKey) speaker.jump(speaker.index - 1);
+});
+if ('mediaSession' in navigator) {
+  navigator.mediaSession.metadata = new MediaMetadata({ title: B.title, artist: B.author, album: 'The IT Guys Books' });
+  navigator.mediaSession.setActionHandler('play', () => speaker.play());
+  navigator.mediaSession.setActionHandler('pause', () => speaker.pause());
+  navigator.mediaSession.setActionHandler('nexttrack', () => speaker.jump(speaker.index + 1));
+  navigator.mediaSession.setActionHandler('previoustrack', () => speaker.jump(speaker.index - 1));
+}
+
+const rateSel = document.getElementById('rate');
+rateSel.value = String(getState().prefs.rate || 1);
+speaker.setRate(+rateSel.value);
+rateSel.onchange = () => { speaker.setRate(+rateSel.value); setPref('rate', +rateSel.value); };
+
+const voiceSels = [document.getElementById('voice'), document.getElementById('voice2')];
+voices().then((list) => {
+  if (!list.length) { voiceSels.forEach((s) => { (s.closest('label') || s).hidden = true; }); return; }
+  const chosen = bestVoice(list, getState().prefs.voice);
+  const sorted = [...list].sort((a, b) => (/^en/i.test(b.lang) - /^en/i.test(a.lang)) || a.name.localeCompare(b.name));
+  voiceSels.forEach((s) => {
+    s.innerHTML = sorted.map((v) => `<option value="${esc(v.name)}">${esc(v.name.replace(/^(Microsoft|Google) /, ''))} (${esc(v.lang)})</option>`).join('');
+    if (chosen) s.value = chosen.name;
+    s.onchange = () => {
+      const v = list.find((x) => x.name === s.value);
+      speaker.setVoice(v); setPref('voice', s.value);
+      voiceSels.forEach((o) => { o.value = s.value; });
+    };
+  });
+  if (chosen) speaker.setVoice(chosen);
+});
+
+// ---------- tap a paragraph ----------
+let pop;
+function closePop() { if (pop) { pop.remove(); pop = null; } }
+art.addEventListener('click', (e) => {
+  const p = e.target.closest('p[data-i]');
+  if (!p || getSelection().toString()) return;
+  closePop();
+  const i = +p.dataset.i;
+  if (speaker.playing) { speaker.jump(i); return; }
+  pop = document.createElement('div');
+  pop.className = 'pop';
+  pop.innerHTML = `<button data-a="listen">${ICON.headphones} Listen from here</button><button data-a="mark">${ICON.bookmark} Bookmark</button><button data-a="link">${ICON.link} Copy link</button>`;
+  const r = p.getBoundingClientRect();
+  pop.style.top = (scrollY + r.top - 52) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.left + scrollX, innerWidth - 400)) + 'px';
+  document.body.appendChild(pop);
+  pop.onclick = async (ev) => {
+    const a = ev.target.closest('button')?.dataset.a;
+    if (a === 'listen') speaker.play(i);
+    if (a === 'mark') bookmark(i);
+    if (a === 'link') { await navigator.clipboard?.writeText(location.origin + location.pathname + `?b=${slug}&c=${ci}&p=${i}`); }
+    closePop();
+  };
+  e.stopPropagation();
+});
+document.addEventListener('click', (e) => { if (pop && !pop.contains(e.target)) closePop(); });
+
+// ---------- remember the place while scrolling ----------
+let scrollTimer;
+const pline = document.getElementById('pline');
+addEventListener('scroll', () => {
+  closePop();
+  const h = document.documentElement.scrollHeight - innerHeight;
+  pline.style.width = (h > 0 ? Math.min(100, scrollY / h * 100) : 0) + '%';
+  if (speaker.playing) return;
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    const top = paras.find((p) => p.getBoundingClientRect().bottom > 90);
+    if (top) { setProgress(slug, ci, +top.dataset.i); speaker.jump(+top.dataset.i); paras.forEach((x) => x.classList.remove('now')); }
+  }, 600);
+}, { passive: true });
+
+// ---------- bookmarks ----------
+function bookmark(i = speaker.index) {
+  const text = paras[i]?.textContent || '';
+  const note = prompt('Add a note to this bookmark (optional):', '') ?? null;
+  if (note === null) return;
+  addBookmark({ slug, book: B.title, c: ci, p: i, chapter: B.chapters[ci].title, excerpt: text.slice(0, 140), note });
+}
+document.getElementById('bmBtn').onclick = () => bookmark();
+function markBookmarks() {
+  const mine = getState().bookmarks.filter((b) => b.slug === slug && b.c === ci).map((b) => b.p);
+  paras.forEach((p) => p.classList.toggle('bm', mine.includes(+p.dataset.i)));
+}
+function renderMarks() {
+  const all = getState().bookmarks;
+  const el = document.getElementById('marks');
+  el.innerHTML = all.length ? all.map((b) => `<div class="bmi"><button data-del="${b.id}" aria-label="Delete bookmark">✕</button>
+    <a href="?b=${b.slug}&c=${b.c}&p=${b.p}" data-slug="${b.slug}" data-c="${b.c}" data-p="${b.p}"><strong>${esc(b.book)}</strong> · ${esc(b.chapter)}</a>
+    ${b.note ? `<small>📝 ${esc(b.note)}</small>` : ''}<small>“${esc(b.excerpt)}…”</small><small>${new Date(b.t).toLocaleDateString()}</small></div>`).join('')
+    : '<p class="empty">No bookmarks yet. Tap any paragraph, then Bookmark.</p>';
+}
+document.getElementById('marks').addEventListener('click', (e) => {
+  const del = e.target.closest('[data-del]');
+  if (del) { removeBookmark(del.dataset.del); return; }
+  const a = e.target.closest('a[data-slug]');
+  if (a && a.dataset.slug === slug) { e.preventDefault(); openChapter(+a.dataset.c, +a.dataset.p); closeSide(); }
+});
+onChange(() => { renderMarks(); markBookmarks(); });
+renderMarks();
+
+// ---------- search inside this book ----------
+const find = document.getElementById('find');
+let findTimer;
+find.addEventListener('input', () => {
+  clearTimeout(findTimer);
+  findTimer = setTimeout(() => {
+    const term = find.value.trim().toLowerCase();
+    const out = document.getElementById('findResults');
+    if (term.length < 3) { out.innerHTML = '<p class="empty">Type at least 3 letters.</p>'; return; }
+    const hits = [];
+    B.chapters.forEach((c, cIdx) => {
+      if (c.title.toLowerCase().includes(term)) hits.push(`<a class="result" href="#" data-c="${cIdx}" data-p="0"><strong>${esc(c.title)}</strong><br><small>chapter title</small></a>`);
+      let pi = -1;
+      c.blocks.forEach((b) => {
+        if (typeof b !== 'string') return; pi++;
+        const at = b.toLowerCase().indexOf(term);
+        if (at >= 0 && hits.length < 80) {
+          const snip = esc((at > 40 ? '…' : '') + b.slice(Math.max(0, at - 40), at)) + '<mark>' + esc(b.substr(at, term.length)) + '</mark>' + esc(b.slice(at + term.length, at + term.length + 70)) + '…';
+          hits.push(`<a class="result" href="#" data-c="${cIdx}" data-p="${pi}"><small>${esc(c.title)}</small><br>${snip}</a>`);
+        }
+      });
+    });
+    out.innerHTML = hits.length ? `<p class="empty">${hits.length >= 80 ? '80+' : hits.length} matches</p>` + hits.join('') : '<p class="empty">No matches.</p>';
+  }, 250);
+});
+document.getElementById('findResults').addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-c]'); if (!a) return;
+  e.preventDefault();
+  openChapter(+a.dataset.c, +a.dataset.p);
+  const el = paras[+a.dataset.p];
+  if (el) { el.classList.add('found'); setTimeout(() => el.classList.remove('found'), 2500); }
+  closeSide();
+});
+
+// ---------- side panel, tabs, settings ----------
+const side = document.getElementById('side');
+const menu = document.getElementById('menu');
+function closeSide() { side.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); }
+menu.onclick = () => { const o = side.classList.toggle('open'); menu.setAttribute('aria-expanded', String(o)); };
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tab]'); if (!t) return;
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === t)));
+  document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== t.dataset.tab; });
+  if (t.dataset.tab === 'find') find.focus();
+});
+const theme = document.getElementById('theme'), size = document.getElementById('size');
+const markTheme = () => theme.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === getState().prefs.theme)));
+theme.onclick = (e) => { const b = e.target.closest('button'); if (b) { setPref('theme', b.dataset.v); markTheme(); } };
+markTheme(); size.value = getState().prefs.size;
+size.oninput = () => setPref('size', +size.value);
+
+// ---------- start ----------
+const saved = getState().progress[slug];
+const startC = params.has('c') ? +params.get('c') : (saved ? saved.c : 0);
+const startP = params.has('p') ? +params.get('p') : (!params.has('c') && saved ? saved.p : (saved && saved.c === startC && !params.has('c') ? saved.p : 0));
+openChapter(startC, startP, !startP);
+if (startP && paras[startP]) { paras[startP].classList.add('found'); setTimeout(() => paras[startP]?.classList.remove('found'), 2500); }
+addEventListener('pagehide', () => speaker.stop());
+</script>
+</body>
+</html>

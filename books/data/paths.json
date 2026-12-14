@@ -1,0 +1,48 @@
+[
+  {
+    "id": "mentalism",
+    "title": "Curious about mentalism, but don't want to read whole books?",
+    "intro": "Mentalism is built on three skills: noticing small details, reading people, and guiding what they think. These chapters train all three.",
+    "steps": [
+      { "book": "study-in-scarlet", "chapter": 1, "why": "Holmes explains his method: tiny clues lead to big conclusions. This is how 'cold reading' works." },
+      { "book": "sherlock-holmes", "chapter": 0, "why": "Watch observation in action: Holmes reads Watson's life from his shoes and coat." },
+      { "book": "sherlock-holmes", "chapter": 2, "why": "Holmes reads a stranger's job and habits from her sleeves and glasses." },
+      { "book": "sherlock-holmes", "chapter": 6, "why": "A whole personality deduced from one old hat." },
+      { "book": "art-of-war", "chapter": 6, "why": "'All warfare is based on deception.' The core idea behind misdirection." },
+      { "book": "art-of-war", "chapter": 11, "why": "Making people look where you want them to look: weak points and strong." },
+      { "book": "the-prince", "chapter": 19, "why": "How appearances shape what people believe about you." }
+    ]
+  },
+  {
+    "id": "calm",
+    "title": "Stressed or overthinking? Start here",
+    "intro": "Short, practical writing from the Stoics on worrying less and focusing on what you can control.",
+    "steps": [
+      { "book": "epictetus", "chapter": 0, "why": "The whole idea in under an hour: some things are up to us, some are not." },
+      { "book": "meditations", "chapter": 1, "why": "Marcus Aurelius' morning reminder for dealing with difficult people." },
+      { "book": "seneca", "chapter": 4, "why": "Life isn't short, we waste it. The best essay ever written about time." },
+      { "book": "seneca", "chapter": 6, "why": "Practical advice for restlessness and boredom." }
+    ]
+  },
+  {
+    "id": "habits",
+    "title": "Want to build better habits?",
+    "intro": "How real people rebuilt their days and their character.",
+    "steps": [
+      { "book": "franklin", "chapter": 9, "why": "Franklin's 13 virtues and the weekly chart he used to track them." },
+      { "book": "walden", "chapter": 1, "why": "Living on purpose instead of by default." },
+      { "book": "emerson-essays", "chapter": 1, "why": "Self-Reliance: stop copying others and trust your own mind." }
+    ]
+  },
+  {
+    "id": "people",
+    "title": "Understanding people and power",
+    "intro": "Why people follow, trust and obey, told plainly.",
+    "steps": [
+      { "book": "the-prince", "chapter": 18, "why": "Is it better to be loved or feared?" },
+      { "book": "the-prince", "chapter": 24, "why": "How to spot flatterers." },
+      { "book": "art-of-war", "chapter": 8, "why": "Winning without a fight." },
+      { "book": "art-of-war", "chapter": 18, "why": "Information is everything: the use of spies." }
+    ]
+  }
+]
