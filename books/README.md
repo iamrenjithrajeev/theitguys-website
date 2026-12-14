@@ -21,13 +21,14 @@ It's plain static HTML with no build step needed to deploy.
 
 It also works without any setup at `theitguys.online/books/`, because all links are relative.
 
-## Accounts (optional, for syncing progress across devices)
+## Accounts
 
-Without accounts, progress and bookmarks are saved in each visitor's browser. To let people sign in with an email link and sync:
+Readers can sign up with an email and password (or an emailed sign-in link). Their place in every book, bookmarks, finished chapters, reading days and settings are kept in their account. Suggestions are made from that record. Without an account, everything is still saved in the browser, and it's added to the account when they sign up.
 
-1. In Supabase, open **SQL Editor** and run `supabase.sql`.
-2. Under **Authentication → URL Configuration**, add `https://books.theitguys.online` to the redirect URLs.
-3. Put the project URL and anon key in `config.js`.
+- The accounts use the existing **and-then-stories** Supabase project, through the `reader_state` table (`supabase.sql`, already applied). The URL and publishable key are in `config.js`; the publishable key is meant to be public.
+- **One step left for you:** in Supabase, open **Authentication → URL Configuration** and add `https://books.theitguys.online/**` to **Redirect URLs**. Otherwise confirmation and password-reset emails send people back to the And Then site.
+- Sign-ups share users with And Then Stories, so one login works on both.
+- `account.html` ("My reading") shows progress, a reading streak, suggestions, bookmarks, settings, data download and erase.
 
 ## Adding a book
 

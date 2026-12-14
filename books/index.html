@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
 <link rel="stylesheet" href="style.css">
-<script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'));if(s&&s.prefs&&s.prefs.theme)document.documentElement.dataset.theme=s.prefs.theme}catch(e){}</script>
+<script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(p.size)document.documentElement.style.setProperty('--read-size',p.size+'px')}catch(e){}</script>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -26,7 +26,7 @@
 <main class="wrap">
   <section class="hero">
     <div>
-      <span class="eyebrow">Free · No ads · No sign-up needed</span>
+      <span class="eyebrow">Free · No ads · Sign-up optional</span>
       <h1>Great books.<br>Read them, or <i>let them read to you.</i></h1>
       <p class="lede">A hand-picked library of books worth your time. Jump to any chapter, press play to listen like a podcast, and come back to exactly where you stopped.</p>
       <div class="ctas">
@@ -57,7 +57,12 @@
     <div class="continue" id="continue"></div>
   </section>
 
-  <section class="block reveal" id="paths">
+  <section class="block" id="recBlock" hidden>
+    <div class="sec-head"><div><h2>Picked for you</h2><p>Based on what you've been reading.</p></div><a class="btn ghost sm" href="account.html">My reading</a></div>
+    <div class="recs" id="recs"></div>
+  </section>
+
+  <section class="block" id="paths">
     <div class="sec-head"><div><h2>Don't have time for a whole book?</h2><p>Hand-picked chapters that get you the best ideas fast.</p></div></div>
     <div class="paths" id="pathList"></div>
   </section>
@@ -65,6 +70,11 @@
   <section class="block reveal" id="library">
     <div class="sec-head"><div><h2>The library</h2><p id="libSub">Every book is free, complete and yours to keep reading.</p></div></div>
     <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="block" id="joinBlock" hidden>
+    <div class="signup-band"><div><h2>Never lose your place again</h2><p>A free account keeps your progress, bookmarks and settings on every device, and suggests what to read next.</p></div>
+    <div class="ctas" style="display:flex;gap:10px"><button class="btn accent" id="joinUp">Sign up free</button><button class="btn ghost" id="joinIn">Sign in</button></div></div>
   </section>
 
   <section class="block reveal">
@@ -78,7 +88,7 @@
 <footer><div class="wrap"><span>A free reading project by <a href="https://theitguys.online">The IT Guys</a>.</span><span><a href="legal.html">Copyright &amp; sources</a> · <a href="my-pdf.html">Listen to your own PDF</a></span></div></footer>
 
 <script type="module">
-import { catalog, getState, mountAccount, onChange, mins, esc, book, cover, ICON, brandHTML, stickyHeader } from './app.js';
+import { catalog, getState, mountAccount, onChange, mins, esc, book, cover, ICON, brandHTML, stickyHeader, recommend, initAccounts, accountsOn, openSignIn } from './app.js';
 
 document.getElementById('brand').innerHTML = brandHTML();
 document.getElementById('playIc').outerHTML = ICON.headphones;
@@ -104,7 +114,7 @@ const feats = [
   [ICON.headphones, 'Listen like a podcast', 'Press play and any book is read aloud. Change the speed and voice, and it carries on to the next chapter.'],
   [ICON.layers, 'Start anywhere', 'Every book is split into chapters. Jump straight to the one you care about.'],
   [ICON.bookmark, 'Bookmarks and notes', 'Mark a paragraph, add a note, and find it again later.'],
-  [ICON.sync, 'Pick up on any device', 'Your place is saved automatically. Sign in to carry it to your phone or laptop.']
+  [ICON.sync, 'Pick up on any device', 'Your place, bookmarks and settings are saved automatically. Sign up free to carry them to your phone or laptop.']
 ];
 document.getElementById('features').innerHTML = feats.map(([ic, h, p]) => `<div class="feat"><div class="ic">${ic}</div><h3>${h}</h3><p>${p}</p></div>`).join('');
 
@@ -204,8 +214,20 @@ document.getElementById('deep').addEventListener('click', async () => {
   out.innerHTML = hits.length ? hits.join('') : '<p class="empty">Not found in any book.</p>';
 });
 
-renderGrid(); renderContinue();
-onChange(() => { renderGrid(); renderContinue(); });
+function renderRecs() {
+  const recs = recommend(books, 2);
+  document.getElementById('recBlock').hidden = !recs.length;
+  document.getElementById('recs').innerHTML = recs.map(({ book: b, because }) => `<a class="rec" href="${link(b.slug, 0)}">${cover(b)}<div>
+    <span class="why">${ICON.spark} Because you read <b>${esc(because.book.title)}</b></span>
+    <h3>${esc(b.title)}</h3><div class="by">${esc(b.author)}</div><p>${esc(b.about)}</p>
+    <div class="facts">${because.tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join('')}<span>${mins(b.words)}</span></div></div></a>`).join('');
+}
+document.getElementById('joinUp').onclick = () => openSignIn('up');
+document.getElementById('joinIn').onclick = () => openSignIn('in');
+initAccounts((u) => { document.getElementById('joinBlock').hidden = !accountsOn() || Boolean(u); });
+
+renderGrid(); renderContinue(); renderRecs();
+onChange(() => { renderGrid(); renderContinue(); renderRecs(); });
 
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.08 });
 document.querySelectorAll('.reveal').forEach((el) => io.observe(el));

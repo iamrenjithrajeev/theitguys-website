@@ -1,5 +1,7 @@
 // Read-aloud using the device's own text-to-speech voices (free, works offline on most devices).
-// Text is spoken one paragraph at a time, in short pieces, because long utterances get cut off in some browsers.
+// To sound more like a narrator than a machine it: picks the most natural voice available,
+// reads sentence by sentence with short pauses, rests longer between paragraphs,
+// and speaks a touch slower and softer.
 export const supported = 'speechSynthesis' in window;
 
 export function voices() {
@@ -12,47 +14,85 @@ export function voices() {
   });
 }
 
-// Prefer natural-sounding English voices when the reader has not picked one.
-export function bestVoice(list, wanted) {
-  if (wanted) { const v = list.find((x) => x.name === wanted); if (v) return v; }
-  const en = list.filter((v) => /^en/i.test(v.lang));
-  const score = (v) => (/natural|neural|online|premium|enhanced/i.test(v.name) ? 4 : 0) + (/google|microsoft|samantha|daniel|serena/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1) + (/en-(US|GB|IN)/i.test(v.lang) ? 1 : 0);
-  return en.sort((a, b) => score(b) - score(a))[0] || list[0] || null;
+const FEMALE = /female|woman|samantha|victoria|karen|moira|tessa|fiona|serena|kate|susan|zira|aria|jenny|libby|sonia|maisie|natasha|emma|ava|allison|hazel|heera|veena|neerja|raveena|lekha|michelle|sara|catherine|joanna|amy|salli|kimberly|ivy|olivia|emily|clara|nicky|martha|isla|ana\b|ella|hollie|abbi|bella|elsie|siri.*(voice ?[24])|kalpana|swara|aditi|kajal|nora|zoe|ellie|joelle|grace/i;
+const MALE = /\bmale|\bman\b|daniel|alex\b|fred|tom\b|oliver|arthur|george|david|mark\b|guy\b|ryan|thomas|rishi|prabhat|aaron|gordon|lee\b|ravi|william|brian|matthew|james|christopher|eric|roger|steffan|andrew|brandon|christopher|jacob|noah|alfie|elliot|ethan|liam|madhur|hemant|reed|evan|nathan|siri.*(voice ?[13])/i;
+const QUALITY = /natural|neural|online|premium|enhanced|siri|wavenet|studio/i;
+
+export const genderOf = (v) => (FEMALE.test(v.name) ? 'female' : MALE.test(v.name) ? 'male' : '');
+
+// Score a voice: natural-sounding first, then a gentle, clear accent (British, then Indian, US, Australian).
+function score(v) {
+  let s = 0;
+  if (QUALITY.test(v.name)) s += 10;
+  if (/google/i.test(v.name)) s += 5;
+  if (/microsoft/i.test(v.name) && !QUALITY.test(v.name)) s -= 4; // the old Windows voices sound robotic
+  if (/compact|espeak|robot/i.test(v.name)) s -= 8;
+  if (/en[-_]GB/i.test(v.lang)) s += 4; else if (/en[-_]IN/i.test(v.lang)) s += 3; else if (/en[-_](US|AU|IE|NZ)/i.test(v.lang)) s += 2;
+  if (!/^en/i.test(v.lang)) s -= 20;
+  return s;
 }
 
-function pieces(text) {
-  const parts = text.replace(/\s+/g, ' ').match(/[^.!?;:]+[.!?;:]+["'’”)]*\s*|[^.!?;:]+$/g) || [text];
+// The best voice of the chosen kind ('female' or 'male'); falls back to the best English voice.
+export function pickVoice(list, gender) {
+  const en = list.filter((v) => /^en/i.test(v.lang));
+  const of = en.filter((v) => genderOf(v) === gender);
+  const pool = of.length ? of : en.length ? en : list;
+  return [...pool].sort((a, b) => score(b) - score(a))[0] || null;
+}
+export function bestVoice(list, wanted) {
+  if (wanted) { const v = list.find((x) => x.name === wanted); if (v) return v; }
+  return pickVoice(list, 'female');
+}
+export function voiceOptions(list, gender) {
+  return list.filter((v) => /^en/i.test(v.lang) && (!gender || genderOf(v) === gender)).sort((a, b) => score(b) - score(a));
+}
+
+// Split text into sentences, each with the pause that should follow it.
+function sentences(text) {
+  const clean = text.replace(/\s+/g, ' ').replace(/\s*[—–]\s*/g, ', ').replace(/[_*#]/g, '').trim();
+  const parts = clean.match(/[^.!?]+[.!?]+["'’”)]*\s*|[^.!?]+$/g) || [clean];
   const out = [];
-  let cur = '';
-  for (const p of parts) {
-    if ((cur + p).length > 220 && cur) { out.push(cur); cur = ''; }
-    cur += p;
-    while (cur.length > 260) { const cut = cur.lastIndexOf(' ', 240) > 60 ? cur.lastIndexOf(' ', 240) : 240; out.push(cur.slice(0, cut)); cur = cur.slice(cut); }
+  for (let p of parts) {
+    p = p.trim();
+    if (!p) continue;
+    // Very long sentences are split at a semicolon or comma so the voice never runs out of breath.
+    while (p.length > 240) {
+      let cut = Math.max(p.lastIndexOf(';', 220), p.lastIndexOf(':', 220));
+      if (cut < 80) cut = p.lastIndexOf(', ', 220);
+      if (cut < 80) cut = p.lastIndexOf(' ', 220);
+      out.push({ t: p.slice(0, cut + 1), pause: 160 });
+      p = p.slice(cut + 1).trim();
+    }
+    out.push({ t: p, pause: /[?!]["'’”)]*$/.test(p) ? 420 : 340 });
   }
-  if (cur.trim()) out.push(cur);
   return out;
 }
 
-// opts: { count(): number of paragraphs, text(i): string, onPara(i), onEnd(), onState(playing) }
+// opts: { count(), text(i), onPara(i), onEnd(), onState(playing) }
 export function createSpeaker(opts) {
-  let index = 0, playing = false, token = 0, rate = 1, voice = null, current = null;
+  let index = 0, playing = false, token = 0, rate = 1, voice = null, current = null, timer = null;
   const setPlaying = (v) => { playing = v; opts.onState && opts.onState(v); };
+  const PARA_PAUSE = 700;
 
   function speakPara(i) {
     const my = ++token;
+    clearTimeout(timer);
     speechSynthesis.cancel();
     if (i >= opts.count()) { setPlaying(false); opts.onEnd && opts.onEnd(); return; }
     index = i;
     opts.onPara && opts.onPara(i);
-    const chunks = pieces(opts.text(i) || '');
+    const parts = sentences(opts.text(i) || '');
     let k = 0;
     const next = () => {
       if (my !== token || !playing) return;
-      if (k >= chunks.length) { speakPara(i + 1); return; }
-      const u = new SpeechSynthesisUtterance(chunks[k++]);
-      u.rate = rate;
+      if (k >= parts.length) { timer = setTimeout(() => { if (my === token && playing) speakPara(i + 1); }, PARA_PAUSE / Math.max(rate, 0.75)); return; }
+      const part = parts[k++];
+      const u = new SpeechSynthesisUtterance(part.t);
+      u.rate = rate * 0.94;   // a little slower than the device default
+      u.pitch = 0.96;         // and a little softer
+      u.volume = 1;
       if (voice) { u.voice = voice; u.lang = voice.lang; }
-      u.onend = next;
+      u.onend = () => { timer = setTimeout(next, part.pause / Math.max(rate, 0.75)); };
       u.onerror = (e) => { if (e.error !== 'interrupted' && e.error !== 'canceled') next(); };
       current = u; // keep a reference so the browser does not drop the event handlers
       speechSynthesis.speak(u);
@@ -63,12 +103,13 @@ export function createSpeaker(opts) {
   return {
     get index() { return index; },
     get playing() { return playing; },
+    get voice() { return voice; },
     play(from = index) { if (!supported) return; setPlaying(true); speakPara(from); },
-    pause() { token++; speechSynthesis.cancel(); setPlaying(false); },
+    pause() { token++; clearTimeout(timer); speechSynthesis.cancel(); setPlaying(false); },
     toggle(from) { playing ? this.pause() : this.play(from ?? index); },
     jump(i) { index = Math.max(0, Math.min(i, opts.count() - 1)); if (playing) speakPara(index); else opts.onPara && opts.onPara(index); },
     setRate(r) { rate = r; if (playing) speakPara(index); },
     setVoice(v) { voice = v; if (playing) speakPara(index); },
-    stop() { token++; speechSynthesis.cancel(); playing = false; }
+    stop() { token++; clearTimeout(timer); speechSynthesis.cancel(); playing = false; }
   };
 }

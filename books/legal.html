@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
 <link rel="stylesheet" href="style.css">
-<script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'));if(s&&s.prefs&&s.prefs.theme)document.documentElement.dataset.theme=s.prefs.theme}catch(e){}</script>
+<script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(p.size)document.documentElement.style.setProperty('--read-size',p.size+'px')}catch(e){}</script>
 <style>.doc{max-width:720px;margin:0 auto;padding:56px 0}.doc h1{font-family:var(--serif);font-weight:500;font-size:2.6rem;letter-spacing:-.02em;line-height:1.1}.doc h2{font-family:var(--serif);font-weight:500;font-size:1.5rem;margin-top:2em}.doc p,.doc li{color:var(--dim);font-size:1.02rem}</style>
 </head>
 <body>
@@ -30,8 +30,13 @@
   <h2>Read-aloud voices</h2>
   <p>Listening uses the text-to-speech voice built into your phone or computer. Nothing is recorded or sent anywhere.</p>
 
-  <h2>Your data</h2>
-  <p>Your reading position and bookmarks are saved in your browser. If you sign in, they're also stored with your account so they follow you to other devices. That's all we keep, and you can sign out at any time.</p>
+  <h2 id="privacy">Your data and privacy</h2>
+  <p>Without an account, your reading position, bookmarks, settings and reading days are saved only in your browser.</p>
+  <p>If you create an account, we store your email, the name you give us, and that same reading record, so it follows you to other devices and we can suggest books from what you read. Suggestions are worked out in your own browser. We don't sell or share your data, show ads or track you across other sites.</p>
+  <p>On the <a href="account.html">My reading</a> page you can download everything we hold about your reading, or erase it. To close your account completely, contact us and we'll delete it.</p>
+
+  <h2>Dictionary and other credits</h2>
+  <p>Word meanings come from <a href="https://wordnet.princeton.edu" rel="noopener">WordNet 3.0</a>, © 2006 Princeton University, used under the WordNet License, with extra meanings from the free <a href="https://dictionaryapi.dev" rel="noopener">Free Dictionary API</a>. PDFs are read with Mozilla's <a href="https://mozilla.github.io/pdf.js/" rel="noopener">pdf.js</a> (Apache License 2.0). Background sounds are generated live in your browser.</p>
 
   <h2>Spotted a problem?</h2>
   <p>If you think something here shouldn't be, contact us through <a href="https://theitguys.online">theitguys.online</a> and we'll look at it straight away.</p>

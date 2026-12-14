@@ -4,7 +4,8 @@
 import { CONFIG } from './config.js';
 
 const KEY = 'itg_books_v1';
-const blank = () => ({ progress: {}, bookmarks: [], removed: [], prefs: { rate: 1, voice: '', theme: 'light', size: 20 } });
+const blank = () => ({ progress: {}, bookmarks: [], removed: [], done: {}, days: [], prefsT: 0, prefs: { rate: 1, voice: '', theme: 'auto', size: 20, dict: true } });
+const today = () => new Date().toISOString().slice(0, 10);
 
 export function load() {
   try {
@@ -27,8 +28,26 @@ function save(push = true) {
 export function setProgress(slug, c, p) {
   const cur = state.progress[slug];
   if (cur && cur.c === c && cur.p === p) return;
+  // Moving on to the next chapter counts the one before as finished.
+  if (cur && c === cur.c + 1) markDone(slug, cur.c, false);
   state.progress[slug] = { c, p, t: Date.now() };
+  const d = today();
+  if (state.days[state.days.length - 1] !== d) { state.days.push(d); state.days = state.days.slice(-400); }
   save();
+}
+export function markDone(slug, c, doSave = true) {
+  const list = state.done[slug] || (state.done[slug] = []);
+  if (!list.includes(c)) list.push(c);
+  if (doSave) save();
+}
+// Days in a row with some reading, counting today or yesterday as the latest.
+export function streak() {
+  const set = new Set(state.days);
+  const d = new Date();
+  if (!set.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (set.has(d.toISOString().slice(0, 10))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
 }
 export function addBookmark(b) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -41,11 +60,59 @@ export function removeBookmark(id) {
   state.removed.push(id);
   save();
 }
-export function setPref(k, v) { state.prefs[k] = v; save(false); applyTheme(); }
+export function setPref(k, v) { state.prefs[k] = v; state.prefsT = Date.now(); save(); applyTheme(); }
+export const getPref = (k) => state.prefs[k];
 
+// A short message at the bottom of the screen.
+export function toast(msg) {
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+// Keep the screen on while listening, so phones don't lock and cut the voice off.
+let lock = null;
+export async function keepAwake(on) {
+  try {
+    if (on && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+    if (!on && lock) { await lock.release(); lock = null; }
+  } catch { lock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && lock === null && document.body.dataset.playing === '1') keepAwake(true); });
+
+// 'auto' follows the phone or computer's own light/dark setting.
+const darkQ = matchMedia('(prefers-color-scheme: dark)');
+export const themeNow = () => (state.prefs.theme === 'auto' ? (darkQ.matches ? 'dark' : 'light') : state.prefs.theme);
 export function applyTheme() {
-  document.documentElement.dataset.theme = state.prefs.theme;
+  const t = themeNow();
+  document.documentElement.dataset.theme = t;
   document.documentElement.style.setProperty('--read-size', state.prefs.size + 'px');
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = t === 'dark' ? '#111318' : t === 'sepia' ? '#f5eedf' : '#fbfaf7';
+}
+darkQ.addEventListener('change', applyTheme);
+applyTheme();
+
+// Suggestions from what this reader has opened and finished: books that share the most
+// topics with them, weighted by how much of each they read.
+export function recommend(books, n = 4) {
+  const read = Object.keys(state.progress).filter((s) => books.some((b) => b.slug === s));
+  const by = Object.fromEntries(books.map((b) => [b.slug, b]));
+  if (!read.length) return [];
+  const weight = {};
+  read.forEach((s) => { weight[s] = 1 + (state.done[s] || []).length; });
+  return books.filter((b) => !read.includes(b.slug)).map((b) => {
+    let score = 0, because = null, best = 0;
+    for (const s of read) {
+      const shared = by[s].tags.filter((t) => b.tags.includes(t));
+      const v = shared.length * weight[s];
+      score += v;
+      if (v > best) { best = v; because = { book: by[s], tags: shared }; }
+    }
+    return { book: b, score, because };
+  }).filter((r) => r.score > 0).sort((a, b) => b.score - a.score).slice(0, n);
 }
 
 // ---------- catalog ----------
@@ -74,36 +141,78 @@ let user = null;
 export const accountsOn = () => Boolean(CONFIG.supabaseUrl && CONFIG.supabaseAnonKey);
 export const currentUser = () => user;
 
-export async function initAccounts(onUser) {
-  applyTheme();
-  if (!accountsOn()) { onUser && onUser(null); return; }
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
-  const { data } = await sb.auth.getSession();
-  user = data.session ? data.session.user : null;
-  onUser && onUser(user);
-  if (user) await pull();
-  sb.auth.onAuthStateChange(async (_e, session) => {
-    const was = user && user.id;
-    user = session ? session.user : null;
-    if (user && user.id !== was) await pull();
-    onUser && onUser(user);
-  });
+const userFns = new Set();
+let ready = null;
+// Starts accounts once per page; every caller gets told when the signed-in reader changes.
+export function initAccounts(onUser) {
+  if (onUser) userFns.add(onUser);
+  if (!accountsOn()) { onUser && onUser(null); return Promise.resolve(null); }
+  if (ready) { ready.then(() => onUser && onUser(user)); return ready; }
+  const tell = () => userFns.forEach((fn) => fn(user));
+  ready = (async () => {
+    try {
+      const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+      sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+      const { data } = await sb.auth.getSession();
+      user = data.session ? data.session.user : null;
+      tell();
+      if (user) await pull();
+      sb.auth.onAuthStateChange((ev, session) => {
+        const was = user && user.id;
+        user = session ? session.user : null;
+        tell();
+        if (ev === 'PASSWORD_RECOVERY') userFns.forEach((fn) => fn(user, 'recovery'));
+        if (user && user.id !== was) setTimeout(pull, 0);
+      });
+    } catch (e) {
+      console.warn('accounts unavailable', e);
+      sb = null; tell();
+    }
+    return user;
+  })();
+  return ready;
 }
+export const accountsReady = () => Boolean(sb);
 
+const back = () => new URL('account.html', location.href).href;
+export async function signUp(name, email, password) {
+  const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: back() } });
+  if (error) throw error;
+  return data.session ? 'in' : 'confirm';
+}
+export async function signInPassword(email, password) {
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
 export async function signIn(email) {
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split('#')[0] } });
   if (error) throw error;
 }
+export async function resetPassword(email) {
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: back() + '?reset=1' });
+  if (error) throw error;
+}
+export async function updateAccount(fields) {
+  const { data, error } = await sb.auth.updateUser(fields);
+  if (error) throw error;
+  user = data.user;
+}
 export async function signOut() { await sb.auth.signOut(); user = null; }
+export const displayName = (u = user) => (u && ((u.user_metadata && u.user_metadata.name) || u.email.split('@')[0])) || '';
 
 function merge(a, b) {
   const out = blank();
-  out.prefs = a.prefs;
+  const newer = (b.prefsT || 0) > (a.prefsT || 0) ? b : a;
+  out.prefs = { ...blank().prefs, ...(newer.prefs || a.prefs) };
+  out.prefsT = newer.prefsT || 0;
   out.removed = [...new Set([...(a.removed || []), ...(b.removed || [])])];
   for (const src of [a.progress || {}, b.progress || {}]) {
     for (const [k, v] of Object.entries(src)) if (!out.progress[k] || out.progress[k].t < v.t) out.progress[k] = v;
   }
+  for (const src of [a.done || {}, b.done || {}]) {
+    for (const [k, v] of Object.entries(src)) out.done[k] = [...new Set([...(out.done[k] || []), ...v])];
+  }
+  out.days = [...new Set([...(a.days || []), ...(b.days || [])])].sort().slice(-400);
   const seen = new Map();
   [...(a.bookmarks || []), ...(b.bookmarks || [])].forEach((bm) => { if (!out.removed.includes(bm.id)) seen.set(bm.id, bm); });
   out.bookmarks = [...seen.values()].sort((x, y) => y.t - x.t);
@@ -115,6 +224,7 @@ async function pull() {
   if (error) { console.warn('sync pull failed', error.message); return; }
   if (data && data.data) state = merge(state, data.data);
   save(false);
+  applyTheme();
   await push();
 }
 let timer;
@@ -125,54 +235,124 @@ function schedulePush() {
 }
 async function push() {
   if (!sb || !user) return;
-  const { progress, bookmarks, removed } = state;
-  const { error } = await sb.from('reader_state').upsert({ user_id: user.id, data: { progress, bookmarks, removed }, updated_at: new Date().toISOString() });
+  const { progress, bookmarks, removed, done, days, prefs, prefsT } = state;
+  const { error } = await sb.from('reader_state').upsert({ user_id: user.id, data: { progress, bookmarks, removed, done, days, prefs, prefsT }, updated_at: new Date().toISOString() });
   if (error) console.warn('sync push failed', error.message);
 }
+addEventListener('pagehide', () => { if (timer) { clearTimeout(timer); push(); } });
 
-// Small account widget used on every page.
+// Wipe this reader's saved reading, here and (if signed in) in their account.
+export async function clearAll() {
+  const keepPrefs = state.prefs;
+  state = blank(); state.prefs = keepPrefs;
+  save(false);
+  if (sb && user) await sb.from('reader_state').delete().eq('user_id', user.id);
+}
+
+// Header controls used on every page: a light/dark switch and the account button.
 export function mountAccount(el) {
+  const theme = document.createElement('button');
+  theme.className = 'icon-btn'; theme.id = 'themeBtn';
+  const paintTheme = () => {
+    const dark = themeNow() === 'dark';
+    theme.innerHTML = dark ? ICON.sun : ICON.moon;
+    theme.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    theme.setAttribute('aria-label', theme.title);
+  };
+  theme.onclick = () => { setPref('theme', themeNow() === 'dark' ? 'light' : 'dark'); paintTheme(); };
+  darkQ.addEventListener('change', paintTheme);
+  onChange(paintTheme);
+  const box = document.createElement('span');
+  box.className = 'acct-box';
+  el.replaceChildren(theme, box);
+  paintTheme();
   const render = () => {
     if (!accountsOn()) {
-      el.innerHTML = '<span class="acct-note" title="Your progress is saved on this device">Saved on this device</span>';
+      box.innerHTML = '<a class="btn ghost sm" href="account.html">My reading</a>';
       return;
     }
     if (user) {
-      el.innerHTML = '<span class="acct-note">Synced · ' + esc(user.email) + '</span> <button class="btn ghost sm" id="acctOut">Sign out</button>';
-      el.querySelector('#acctOut').onclick = () => signOut().then(render);
+      const n = displayName();
+      box.innerHTML = `<a class="avatar-btn" href="account.html" title="My reading · ${esc(user.email)}"><span class="avatar">${esc(n.slice(0, 1).toUpperCase())}</span><span class="hide-sm">${esc(n)}</span></a>`;
     } else {
-      el.innerHTML = '<button class="btn sm" id="acctIn">Sign in to sync</button>';
-      el.querySelector('#acctIn').onclick = openSignIn;
+      box.innerHTML = '<button class="btn ghost sm hide-sm" data-mode="in">Sign in</button><button class="btn sm" data-mode="up">Sign up free</button>';
+      box.querySelectorAll('button').forEach((b) => { b.onclick = () => openSignIn(b.dataset.mode); });
     }
   };
-  initAccounts(render);
   render();
+  initAccounts(render);
 }
 
-function openSignIn() {
+export function openSignIn(mode = 'up') {
+  if (!accountsOn()) { location.href = 'account.html'; return; }
   const d = document.createElement('dialog');
   d.className = 'modal';
-  d.innerHTML = `<form method="dialog" class="signin">
-      <h3>Keep your place on every device</h3>
-      <p>Enter your email and we'll send you a sign-in link. No password needed. Your reading progress and bookmarks will follow you to your phone, laptop or tablet.</p>
-      <input type="email" required placeholder="you@example.com" autocomplete="email" />
-      <div class="row"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok">Send link</button></div>
-      <p class="msg" role="status"></p></form>`;
+  d.innerHTML = `<form class="signin" novalidate>
+      <button type="button" class="x" aria-label="Close">×</button>
+      <div class="seg" role="tablist"><button type="button" data-m="up">Create account</button><button type="button" data-m="in">Sign in</button></div>
+      <h3></h3><p class="sub"></p>
+      <label class="f up-only"><span>Your name</span><input name="name" autocomplete="name" placeholder="What should we call you?"></label>
+      <label class="f"><span>Email</span><input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+      <label class="f pw"><span>Password</span><input name="password" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
+      <button class="btn accent wide" type="submit"></button>
+      <div class="alt"><button type="button" class="linkish" data-a="magic">Email me a sign-in link instead</button><button type="button" class="linkish in-only" data-a="forgot">Forgot password?</button></div>
+      <p class="msg" role="status"></p>
+      <p class="fine">Free forever. We only use your email to keep your reading in sync. <a href="legal.html#privacy">Privacy</a></p></form>`;
   document.body.appendChild(d);
-  const form = d.querySelector('form');
-  form.addEventListener('submit', async (e) => {
-    if (e.submitter && e.submitter.value === 'cancel') return;
+  const f = d.querySelector('form'), msg = d.querySelector('.msg');
+  const set = (m) => {
+    mode = m;
+    f.dataset.mode = m;
+    d.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
+    f.querySelector('h3').textContent = m === 'up' ? 'Your own reading room' : 'Welcome back';
+    f.querySelector('.sub').textContent = m === 'up'
+      ? 'Save your place, bookmarks and settings, get suggestions from what you read, and carry it all to any device.'
+      : 'Sign in to pick up right where you stopped.';
+    f.querySelector('[type=submit]').textContent = m === 'up' ? 'Create my account' : 'Sign in';
+    f.password.autocomplete = m === 'up' ? 'new-password' : 'current-password';
+    msg.textContent = '';
+  };
+  set(mode);
+  d.querySelectorAll('.seg button').forEach((b) => { b.onclick = () => set(b.dataset.m); });
+  d.querySelector('.x').onclick = () => d.close();
+  const busy = async (fn) => {
+    const btns = f.querySelectorAll('button'); btns.forEach((b) => { b.disabled = true; });
+    try { await fn(); } catch (err) { msg.className = 'msg bad'; msg.textContent = friendly(err); }
+    btns.forEach((b) => { b.disabled = false; });
+  };
+  const email = () => {
+    const v = f.email.value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(v)) throw new Error('Please enter a valid email address.');
+    return v;
+  };
+  f.addEventListener('submit', (e) => {
     e.preventDefault();
-    const msg = d.querySelector('.msg');
-    try {
-      await signIn(d.querySelector('input').value.trim());
-      msg.textContent = 'Check your inbox and tap the link. You can close this window.';
-    } catch (err) {
-      msg.textContent = 'Could not send the link: ' + err.message;
-    }
+    busy(async () => {
+      const em = email(), pw = f.password.value;
+      if (pw.length < 6) throw new Error('Your password needs at least 6 characters.');
+      msg.className = 'msg';
+      if (mode === 'up') {
+        const r = await signUp(f.name.value.trim(), em, pw);
+        if (r === 'in') { d.close(); toast('Welcome, ' + displayName() + '! Your reading is now saved to your account.'); }
+        else msg.textContent = 'Almost done: we sent a link to ' + em + '. Open it to confirm your account.';
+      } else {
+        await signInPassword(em, pw);
+        d.close(); toast('Welcome back, ' + displayName() + '.');
+      }
+    });
   });
+  d.querySelector('[data-a=magic]').onclick = () => busy(async () => { await signIn(email()); msg.className = 'msg'; msg.textContent = 'Check your inbox and tap the link to sign in.'; });
+  d.querySelector('[data-a=forgot]').onclick = () => busy(async () => { await resetPassword(email()); msg.className = 'msg'; msg.textContent = 'We sent a link to reset your password.'; });
   d.addEventListener('close', () => d.remove());
   d.showModal();
+}
+function friendly(err) {
+  const m = String(err && err.message || err);
+  if (/invalid login/i.test(m)) return 'That email and password don’t match. Try again, or use a sign-in link.';
+  if (/already registered/i.test(m)) return 'There’s already an account with this email. Switch to Sign in.';
+  if (/not confirmed/i.test(m)) return 'Please confirm your email first: open the link we sent you.';
+  if (/rate limit/i.test(m)) return 'Too many tries. Please wait a minute and try again.';
+  return m;
 }
 
 // ---------- shared visuals ----------
@@ -196,7 +376,11 @@ export const ICON = {
   layers: P('<path d="M12 2l10 6-10 6L2 8z"/><path d="M2 16l10 6 10-6"/>'),
   sync: P('<path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>'),
   file: P('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6M9 11h2"/>'),
-  arrow: P('<path d="M5 12h14M13 6l6 6-6 6"/>')
+  arrow: P('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  moon: P('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+  sun: P('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  user: P('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  spark: P('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>')
 };
 export const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">';
 export function brandHTML() { return '<span class="mark">B</span><span>Books <small>by The IT Guys</small></span>'; }
