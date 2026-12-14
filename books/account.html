@@ -75,7 +75,7 @@
 <footer><div class="wrap"><span>A free reading project by <a href="https://theitguys.online">The IT Guys</a>.</span><span><a href="legal.html#privacy">Privacy</a> · <a href="legal.html">Copyright &amp; sources</a></span></div></footer>
 
 <script type="module">
-import { catalog, getState, onChange, mountAccount, initAccounts, accountsOn, currentUser, displayName, openSignIn, signOut, updateAccount,
+import { catalog, getState, onChange, mountAccount, initAccounts, accountsOn, currentUser, displayName, handle, openSignIn, signOut, updateAccount,
   setPref, removeBookmark, recommend, streak, clearAll, mins, esc, cover, ICON, brandHTML, stickyHeader, toast } from './app.js';
 
 document.getElementById('brand').innerHTML = brandHTML();
@@ -184,7 +184,7 @@ function renderAccount() {
       <div class="ctas"><button class="btn accent" data-m="up">Create free account</button><button class="btn ghost" data-m="in">Sign in</button></div>` + tools();
     el.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => openSignIn(b.dataset.m); });
   } else {
-    el.innerHTML = `<div class="who"><span class="avatar lg">${esc(displayName().slice(0, 1).toUpperCase())}</span><div><strong>${esc(displayName())}</strong><small>${esc(u.email)}</small></div></div>
+    el.innerHTML = `<div class="who"><span class="avatar lg">${esc(displayName().slice(0, 1).toUpperCase())}</span><div><strong>${esc(displayName())}</strong><small>${esc(handle())}</small></div></div>
       <form class="inline" id="nameForm"><label class="f"><span>Name</span><input name="name" value="${esc(displayName())}" autocomplete="name"></label><button class="btn ghost sm">Save name</button></form>
       <div class="ctas"><button class="btn ghost" id="out">Sign out</button></div>` + tools();
     document.getElementById('nameForm').onsubmit = async (e) => {

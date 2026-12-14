@@ -371,3 +371,9 @@ form.inline .f{flex:1;min-width:200px}
 .recap .rc-t{margin:8px 0 4px;color:var(--dim);cursor:default;padding:0}
 .recap blockquote{margin:0 0 12px;font-family:var(--serif);font-style:italic;color:var(--text);font-size:1.02rem;line-height:1.55}
 .recap .rc-a{display:flex;gap:8px;flex-wrap:wrap}
+.narrmenu{width:300px;max-height:min(560px,calc(100vh - 140px));display:flex;flex-direction:column}
+.narrmenu .nm-list{overflow:auto;min-height:60px;flex:1}
+.narrmenu .seg{margin:0 6px 6px;align-self:stretch;display:flex}
+.narrmenu .seg button{flex:1;display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:38px;padding:7px 8px;width:auto}
+.narrmenu .sm-sub{margin:8px 10px 4px;font-size:.78rem;color:var(--faint);font-weight:550}
+.narrmenu details summary{padding:10px;font-size:.85rem;color:var(--dim);cursor:pointer}

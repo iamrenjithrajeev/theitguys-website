@@ -175,13 +175,25 @@ export function initAccounts(onUser) {
 export const accountsReady = () => Boolean(sb);
 
 const back = () => new URL('account.html', location.href).href;
-export async function signUp(name, email, password) {
-  const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: back() } });
-  if (error) throw error;
-  return data.session ? 'in' : 'confirm';
+// Accounts are a username and password, shared with And Then Stories (same Supabase project).
+// The project's "signup" function creates the account already confirmed, so no email is needed.
+const USER_DOMAIN = 'users.theitguys.online';
+const loginEmail = (id) => (id.includes('@') ? id.trim().toLowerCase() : id.trim().toLowerCase() + '@' + USER_DOMAIN);
+export const handle = (u = user) => (u && u.email ? (u.email.endsWith('@' + USER_DOMAIN) ? '@' + u.email.split('@')[0] : u.email) : '');
+export async function signUp(name, username, password) {
+  const r = await fetch(CONFIG.supabaseUrl + '/functions/v1/signup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseAnonKey },
+    body: JSON.stringify({ username, password })
+  });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok || !out.ok) throw new Error(out.error || 'Could not create the account. Please try again.');
+  await signInPassword(out.username, password);
+  if (name) await updateAccount({ data: { name } }).catch(() => {});
+  return 'in';
 }
-export async function signInPassword(email, password) {
-  const { error } = await sb.auth.signInWithPassword({ email, password });
+export async function signInPassword(id, password) {
+  const { error } = await sb.auth.signInWithPassword({ email: loginEmail(id), password });
   if (error) throw error;
 }
 export async function signIn(email) {
@@ -198,7 +210,7 @@ export async function updateAccount(fields) {
   user = data.user;
 }
 export async function signOut() { await sb.auth.signOut(); user = null; }
-export const displayName = (u = user) => (u && ((u.user_metadata && u.user_metadata.name) || u.email.split('@')[0])) || '';
+export const displayName = (u = user) => (u && ((u.user_metadata && (u.user_metadata.name || u.user_metadata.username)) || u.email.split('@')[0])) || '';
 
 function merge(a, b) {
   const out = blank();
@@ -273,7 +285,7 @@ export function mountAccount(el) {
     }
     if (user) {
       const n = displayName();
-      box.innerHTML = `<a class="avatar-btn" href="account.html" title="My reading · ${esc(user.email)}"><span class="avatar">${esc(n.slice(0, 1).toUpperCase())}</span><span class="hide-sm">${esc(n)}</span></a>`;
+      box.innerHTML = `<a class="avatar-btn" href="account.html" title="My reading · ${esc(handle())}"><span class="avatar">${esc(n.slice(0, 1).toUpperCase())}</span><span class="hide-sm">${esc(n)}</span></a>`;
     } else {
       box.innerHTML = '<button class="btn ghost sm hide-sm" data-mode="in">Sign in</button><button class="btn sm" data-mode="up">Sign up free</button>';
       box.querySelectorAll('button').forEach((b) => { b.onclick = () => openSignIn(b.dataset.mode); });
@@ -291,13 +303,12 @@ export function openSignIn(mode = 'up') {
       <button type="button" class="x" aria-label="Close">×</button>
       <div class="seg" role="tablist"><button type="button" data-m="up">Create account</button><button type="button" data-m="in">Sign in</button></div>
       <h3></h3><p class="sub"></p>
-      <label class="f up-only"><span>Your name</span><input name="name" autocomplete="name" placeholder="What should we call you?"></label>
-      <label class="f"><span>Email</span><input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
-      <label class="f pw"><span>Password</span><input name="password" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
+      <label class="f up-only"><span>Your name <small>(optional)</small></span><input name="name" autocomplete="name" placeholder="What should we call you?"></label>
+      <label class="f"><span class="uname">Username</span><input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. reader_01"></label>
+      <label class="f pw"><span>Password</span><input name="password" type="password" minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></label>
       <button class="btn accent wide" type="submit"></button>
-      <div class="alt"><button type="button" class="linkish" data-a="magic">Email me a sign-in link instead</button><button type="button" class="linkish in-only" data-a="forgot">Forgot password?</button></div>
       <p class="msg" role="status"></p>
-      <p class="fine">Free forever. We only use your email to keep your reading in sync. <a href="legal.html#privacy">Privacy</a></p></form>`;
+      <p class="fine">No email needed. The same username works on <a href="https://story.theitguys.online" rel="noopener">And Then Stories</a>. Please remember your password: without an email we can't send a reset link. <a href="legal.html#privacy">Privacy</a></p></form>`;
   document.body.appendChild(d);
   const f = d.querySelector('form'), msg = d.querySelector('.msg');
   const set = (m) => {
@@ -310,6 +321,7 @@ export function openSignIn(mode = 'up') {
       : 'Sign in to pick up right where you stopped.';
     f.querySelector('[type=submit]').textContent = m === 'up' ? 'Create my account' : 'Sign in';
     f.password.autocomplete = m === 'up' ? 'new-password' : 'current-password';
+    f.querySelector('.uname').textContent = m === 'up' ? 'Choose a username' : 'Username';
     msg.textContent = '';
   };
   set(mode);
@@ -320,37 +332,30 @@ export function openSignIn(mode = 'up') {
     try { await fn(); } catch (err) { msg.className = 'msg bad'; msg.textContent = friendly(err); }
     btns.forEach((b) => { b.disabled = false; });
   };
-  const email = () => {
-    const v = f.email.value.trim();
-    if (!/^\S+@\S+\.\S+$/.test(v)) throw new Error('Please enter a valid email address.');
-    return v;
-  };
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     busy(async () => {
-      const em = email(), pw = f.password.value;
-      if (pw.length < 6) throw new Error('Your password needs at least 6 characters.');
+      const id = f.user.value.trim(), pw = f.password.value;
       msg.className = 'msg';
       if (mode === 'up') {
-        const r = await signUp(f.name.value.trim(), em, pw);
-        if (r === 'in') { d.close(); toast('Welcome, ' + displayName() + '! Your reading is now saved to your account.'); }
-        else msg.textContent = 'Almost done: we sent a link to ' + em + '. Open it to confirm your account.';
+        if (!/^[a-zA-Z0-9_]{3,20}$/.test(id)) throw new Error('Username: 3 to 20 letters, numbers or underscores.');
+        if (pw.length < 8) throw new Error('Your password needs at least 8 characters.');
+        await signUp(f.name.value.trim(), id, pw);
+        d.close(); toast('Welcome, ' + displayName() + '! Your reading is now saved to your account.');
       } else {
-        await signInPassword(em, pw);
+        if (!id || !pw) throw new Error('Please enter your username and password.');
+        await signInPassword(id, pw);
         d.close(); toast('Welcome back, ' + displayName() + '.');
       }
     });
   });
-  d.querySelector('[data-a=magic]').onclick = () => busy(async () => { await signIn(email()); msg.className = 'msg'; msg.textContent = 'Check your inbox and tap the link to sign in.'; });
-  d.querySelector('[data-a=forgot]').onclick = () => busy(async () => { await resetPassword(email()); msg.className = 'msg'; msg.textContent = 'We sent a link to reset your password.'; });
   d.addEventListener('close', () => d.remove());
   d.showModal();
 }
 function friendly(err) {
   const m = String(err && err.message || err);
-  if (/invalid login/i.test(m)) return 'That email and password don’t match. Try again, or use a sign-in link.';
-  if (/already registered/i.test(m)) return 'There’s already an account with this email. Switch to Sign in.';
-  if (/not confirmed/i.test(m)) return 'Please confirm your email first: open the link we sent you.';
+  if (/invalid login/i.test(m)) return 'That username and password don’t match. Please try again.';
+  if (/not confirmed/i.test(m)) return 'This account isn’t confirmed yet. Open the link in the email we sent, then sign in.';
   if (/rate limit/i.test(m)) return 'Too many tries. Please wait a minute and try again.';
   return m;
 }

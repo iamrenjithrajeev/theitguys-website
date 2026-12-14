@@ -1,41 +1,93 @@
 // Narrator (woman / man) and background sound controls shared by both readers.
 import { getPref, setPref, esc, toast } from './app.js';
-import { voices, pickVoice, voiceOptions, genderOf } from './tts.js';
+import { voices, onVoices, pickVoice, voiceOptions, genderOf, voiceLabel, supported } from './tts.js';
 import { SOUNDS, soundFor, play as playSound, stop as stopSound, setLevel, playing as soundPlaying } from './ambience.js';
 
 const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 
 export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelect }) {
+  let closeS = () => {};
   // ---------- narrator ----------
-  const list = await voices();
-  const label = () => (getPref('gender') === 'male' ? 'Man' : 'Woman');
+  // A small menu (the same on phones and computers): woman or man, every voice on the
+  // device with its accent, and reading speed.
+  let list = await voices();
+  const rateSel = document.getElementById('rate');
+  const gender = () => getPref('gender') || 'female';
+  const label = () => (gender() === 'male' ? 'Man' : 'Woman');
+  // The voice to use for a gender. When the device has no voice of that kind we take a
+  // different voice and lower the pitch for a man, so the switch still does something.
+  function resolve(g = gender()) {
+    const named = getPref('voice') && list.find((v) => v.name === getPref('voice'));
+    if (named) return { v: named, pitch: genderOf(named) === 'female' && g === 'male' ? 0.78 : 0.96 };
+    const own = voiceOptions(list, g);
+    if (own.length) return { v: own[0], pitch: 0.96 };
+    const all = voiceOptions(list);
+    const other = voiceOptions(list, g === 'male' ? 'female' : 'male')[0];
+    const v = all.find((x) => x !== other && genderOf(x) === '') || all[0] || list[0] || null;
+    return { v, pitch: g === 'male' ? 0.8 : 1.05 };
+  }
   function apply(announce) {
-    const gender = getPref('gender') || 'female';
-    const named = getPref('voice') && list.find((v) => v.name === getPref('voice') && genderOf(v) === gender);
-    const v = named || pickVoice(list, gender);
-    if (v) speaker.setVoice(v);
-    narrBtn.innerHTML = `<span class="nv-dot ${gender}"></span><span>${label()}<span class="hide-sm"> voice</span></span>`;
+    const { v, pitch } = resolve();
+    if (v) speaker.setVoice(v, pitch);
+    narrBtn.hidden = !supported;
+    narrBtn.innerHTML = `<span class="nv-dot ${gender()}"></span><span>${label()}<span class="hide-sm"> voice</span></span>`;
     narrBtn.title = v ? 'Narrator: ' + v.name : 'Narrator';
     if (voiceSelect) {
-      const opts = voiceOptions(list, gender);
-      voiceSelect.innerHTML = (opts.length ? opts : voiceOptions(list)).map((o) => `<option value="${esc(o.name)}">${esc(o.name.replace(/^(Microsoft|Google) /, '').replace(/ Online \(Natural\)/, ' (Natural)'))} · ${esc(o.lang)}</option>`).join('');
+      const opts = voiceOptions(list);
+      (voiceSelect.closest('label') || voiceSelect).hidden = !opts.length;
+      voiceSelect.innerHTML = opts.map((o, n) => `<option value="${esc(o.name)}">${esc(voiceLabel(o, n))}</option>`).join('');
       if (v) voiceSelect.value = v.name;
     }
-    if (announce && v) toast(`${label()} narrator: ${v.name.replace(/^(Microsoft|Google) /, '').split(' - ')[0]}`);
+    if (announce && v) toast(`${label()} narrator: ${voiceLabel(v, 0).split(' · ').slice(0, 2).join(', ')}`);
   }
-  if (!list.length) { narrBtn.hidden = true; if (voiceSelect) (voiceSelect.closest('label') || voiceSelect).hidden = true; }
-  else {
-    apply(false);
-    // Only offer the switch when the device really has both kinds of voice.
-    const hasBoth = voiceOptions(list, 'female').length && voiceOptions(list, 'male').length;
-    narrBtn.onclick = () => {
-      if (!hasBoth) { toast('This device only has one kind of English voice. More voices: see Settings.'); return; }
-      setPref('gender', getPref('gender') === 'male' ? 'female' : 'male');
-      setPref('voice', '');
-      apply(true);
-    };
-    if (voiceSelect) voiceSelect.onchange = () => { const v = list.find((x) => x.name === voiceSelect.value); if (v) { setPref('voice', v.name); speaker.setVoice(v); } };
+  apply(false);
+  onVoices((l) => { list = l; apply(false); });
+  if (voiceSelect) voiceSelect.onchange = () => { setPref('voice', voiceSelect.value); apply(false); };
+
+  let nmenu = null;
+  const closeN = () => { if (nmenu) { nmenu.remove(); nmenu = null; } };
+  function sample(v, pitch) {
+    if (!v || speaker.playing) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance('Hello. I will read this book to you.');
+    u.voice = v; u.lang = v.lang; u.pitch = pitch; u.rate = 0.94 * (getPref('rate') || 1);
+    speechSynthesis.speak(u);
   }
+  function drawN() {
+    const cur = resolve();
+    const g = gender();
+    const mine = voiceOptions(list, g), rest = voiceOptions(list).filter((v) => !mine.includes(v));
+    const row = (v, n) => `<button role="menuitemradio" aria-checked="${cur.v === v}" data-v="${esc(v.name)}"><span>${esc(voiceLabel(v, n))}</span></button>`;
+    const rates = [[0.9, 'Slower'], [1, 'Normal'], [1.15, 'Faster'], [1.3, 'Fast']];
+    nmenu.innerHTML = `<p class="sm-title">Narrator</p>
+      <div class="seg nm-g"><button data-g="female" aria-pressed="${g === 'female'}"><span class="nv-dot female"></span> Woman</button><button data-g="male" aria-pressed="${g === 'male'}"><span class="nv-dot male"></span> Man</button></div>
+      <p class="sm-sub">${mine.length ? 'Voices on this device' : 'Your device has no ' + (g === 'male' ? 'man' : 'woman') + '’s voice, so we deepen another one. Pick any voice below:'}</p>
+      <div class="nm-list">${(mine.length ? mine : rest).map(row).join('')}${mine.length && rest.length ? `<details><summary>Other voices (${rest.length})</summary>${rest.map((v, n) => row(v, n + mine.length)).join('')}</details>` : ''}${list.length ? '' : '<p class="sm-note">Loading your device’s voices…</p>'}</div>
+      <p class="sm-sub">Speed</p>
+      <div class="seg nm-r">${rates.map(([r, t]) => `<button data-r="${r}" aria-pressed="${Number(getPref('rate') || 1) === r}">${t}</button>`).join('')}</div>
+      <p class="sm-note">Tap a voice to hear it. For more natural voices: iPhone › Settings › Accessibility › Spoken Content › Voices (download an "Enhanced" one). Android › Settings › Text-to-speech › Google › Install voice data.</p>`;
+  }
+  narrBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (nmenu) return closeN();
+    closeS();
+    nmenu = document.createElement('div');
+    nmenu.className = 'soundmenu narrmenu';
+    drawN();
+    document.body.appendChild(nmenu);
+    const r = narrBtn.getBoundingClientRect();
+    nmenu.style.left = Math.max(12, Math.min(r.left + r.width / 2 - 150, innerWidth - 312)) + 'px';
+    nmenu.style.bottom = (innerHeight - r.top + 12) + 'px';
+    nmenu.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const g = ev.target.closest('[data-g]'), v = ev.target.closest('[data-v]'), rt = ev.target.closest('[data-r]');
+      if (g) { setPref('gender', g.dataset.g); setPref('voice', ''); apply(true); const c = resolve(); sample(c.v, c.pitch); }
+      if (v) { setPref('voice', v.dataset.v); apply(false); const c = resolve(); sample(c.v, c.pitch); }
+      if (rt) { setPref('rate', +rt.dataset.r); speaker.setRate(+rt.dataset.r); if (rateSel) { if (![...rateSel.options].some((o) => +o.value === +rt.dataset.r)) rateSel.add(new Option(rt.dataset.r + '×', rt.dataset.r)); rateSel.value = String(+rt.dataset.r); } }
+      if (g || v || rt) { const keep = nmenu.querySelector('.nm-list').scrollTop; drawN(); nmenu.querySelector('.nm-list').scrollTop = keep; }
+    });
+  };
+  document.addEventListener('click', (e) => { if (nmenu && !nmenu.contains(e.target)) closeN(); });
 
   // ---------- background sound ----------
   soundBtn.innerHTML = NOTE;
@@ -58,9 +110,11 @@ export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelec
   if (choice() !== 'off') addEventListener('pointerdown', first, true);
 
   function close() { if (menu) { menu.remove(); menu = null; } }
+  closeS = close;
   soundBtn.onclick = (e) => {
     e.stopPropagation();
     if (menu) return close();
+    closeN();
     menu = document.createElement('div');
     menu.className = 'soundmenu';
     const row = (id, text, sub) => `<button role="menuitemradio" aria-checked="${choice() === id}" data-s="${id}"><span>${esc(text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;

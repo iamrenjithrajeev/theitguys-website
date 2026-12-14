@@ -10,15 +10,35 @@ export function voices() {
     const list = speechSynthesis.getVoices();
     if (list.length) return res(list);
     speechSynthesis.addEventListener('voiceschanged', () => res(speechSynthesis.getVoices()), { once: true });
-    setTimeout(() => res(speechSynthesis.getVoices()), 1500);
+    setTimeout(() => res(speechSynthesis.getVoices()), 2500);
   });
 }
+// Phones often add voices late; call fn whenever the list changes.
+export function onVoices(fn) { if (supported) speechSynthesis.addEventListener('voiceschanged', () => fn(speechSynthesis.getVoices())); }
+
+// Android's Google voices have codes instead of names (en-gb-x-gbb-local). Known ones:
+const ANDROID_F = /-x-(gba|gbc|gbg|sfg|iob|iog|tpc|tpf|ahp|cxx|ena|aua|auc|fis)/i;
+const ANDROID_M = /-x-(gbb|gbd|rjs|iol|iom|tpd|enc|end|aub|aud)/i;
 
 const FEMALE = /female|woman|samantha|victoria|karen|moira|tessa|fiona|serena|kate|susan|zira|aria|jenny|libby|sonia|maisie|natasha|emma|ava|allison|hazel|heera|veena|neerja|raveena|lekha|michelle|sara|catherine|joanna|amy|salli|kimberly|ivy|olivia|emily|clara|nicky|martha|isla|ana\b|ella|hollie|abbi|bella|elsie|siri.*(voice ?[24])|kalpana|swara|aditi|kajal|nora|zoe|ellie|joelle|grace/i;
 const MALE = /\bmale|\bman\b|daniel|alex\b|fred|tom\b|oliver|arthur|george|david|mark\b|guy\b|ryan|thomas|rishi|prabhat|aaron|gordon|lee\b|ravi|william|brian|matthew|james|christopher|eric|roger|steffan|andrew|brandon|christopher|jacob|noah|alfie|elliot|ethan|liam|madhur|hemant|reed|evan|nathan|siri.*(voice ?[13])/i;
 const QUALITY = /natural|neural|online|premium|enhanced|siri|wavenet|studio/i;
 
-export const genderOf = (v) => (FEMALE.test(v.name) ? 'female' : MALE.test(v.name) ? 'male' : '');
+export const genderOf = (v) => {
+  const id = v.name + ' ' + (v.voiceURI || '');
+  if (ANDROID_F.test(id)) return 'female';
+  if (ANDROID_M.test(id)) return 'male';
+  return FEMALE.test(v.name) ? 'female' : MALE.test(v.name) ? 'male' : '';
+};
+const ACCENTS = { GB: 'British', US: 'American', IN: 'Indian', AU: 'Australian', IE: 'Irish', ZA: 'South African', NZ: 'New Zealand', CA: 'Canadian', SG: 'Singapore', NG: 'Nigerian', PH: 'Filipino' };
+export const accentOf = (v) => ACCENTS[(v.lang.split(/[-_]/)[1] || '').toUpperCase()] || 'English';
+// A short, friendly name for a voice: "Sonia · British", "Voice 2 · Indian".
+export function voiceLabel(v, n) {
+  let name = v.name.replace(/^(Microsoft|Google|Apple)\s+/i, '').replace(/\s*Online\s*\(Natural\)/i, '').replace(/\s*-\s*English.*$/i, '').replace(/\s*\(.*\)\s*$/, '');
+  if (/-x-|^en[-_]|^english/i.test(name) || name.length < 2) name = 'Voice ' + (n + 1);
+  if (/english/i.test(name)) name = name.replace(/\b(UK|US|India|Australia)?\s*English\b/i, '').trim() || 'Voice ' + (n + 1);
+  return name + ' · ' + accentOf(v) + (QUALITY.test(v.name) ? ' · natural' : '');
+}
 
 // Score a voice: natural-sounding first, then a gentle, clear accent (British, then Indian, US, Australian).
 function score(v) {
@@ -70,7 +90,7 @@ function sentences(text) {
 
 // opts: { count(), text(i), onPara(i), onEnd(), onState(playing) }
 export function createSpeaker(opts) {
-  let index = 0, playing = false, token = 0, rate = 1, voice = null, current = null, timer = null;
+  let index = 0, playing = false, token = 0, rate = 1, voice = null, current = null, timer = null, pitch = 0.96;
   const setPlaying = (v) => { playing = v; opts.onState && opts.onState(v); };
   const PARA_PAUSE = 700;
 
@@ -89,7 +109,7 @@ export function createSpeaker(opts) {
       const part = parts[k++];
       const u = new SpeechSynthesisUtterance(part.t);
       u.rate = rate * 0.94;   // a little slower than the device default
-      u.pitch = 0.96;         // and a little softer
+      u.pitch = pitch;        // a little softer (lower still for a man's voice made from a woman's)
       u.volume = 1;
       if (voice) { u.voice = voice; u.lang = voice.lang; }
       u.onend = () => { timer = setTimeout(next, part.pause / Math.max(rate, 0.75)); };
@@ -109,7 +129,7 @@ export function createSpeaker(opts) {
     toggle(from) { playing ? this.pause() : this.play(from ?? index); },
     jump(i) { index = Math.max(0, Math.min(i, opts.count() - 1)); if (playing) speakPara(index); else opts.onPara && opts.onPara(index); },
     setRate(r) { rate = r; if (playing) speakPara(index); },
-    setVoice(v) { voice = v; if (playing) speakPara(index); },
+    setVoice(v, p = 0.96) { voice = v; pitch = p; if (playing) speakPara(index); },
     stop() { token++; clearTimeout(timer); speechSynthesis.cancel(); playing = false; }
   };
 }
