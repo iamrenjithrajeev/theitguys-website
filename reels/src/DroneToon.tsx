@@ -8,7 +8,7 @@ import {useCurrentFrame, useVideoConfig} from 'remotion';
 export const ORANGE = '#ff8a3d', BLUE = '#3da5ff';
 export type Toon = {
   speeds: [number, number, number, number]; // FL, FR, BL, BR  (0..1)
-  y?: number; pitch?: number; roll?: number; yaw?: number;
+  x?: number; z?: number; y?: number; pitch?: number; roll?: number; yaw?: number;
   eyes?: 'happy' | 'dizzy' | 'wide' | 'focus';
   gyro?: number; // 0..1 how visible the gyro "inner ear" is
   arrows?: boolean;
@@ -53,9 +53,9 @@ const Gyro = ({t, v, pitch, roll}) => v <= 0 ? null : <group position={[0, 0.95,
   <mesh rotation={[0, t * 8, 0]}><sphereGeometry args={[0.3, 20, 20]} /><meshToonMaterial color="#7cf5a8" /></mesh>
 </group>;
 
-export const ToonDrone: React.FC<Toon> = ({speeds, y = 0, pitch = 0, roll = 0, yaw = 0, eyes = 'happy', gyro = 0, arrows, spinArrows}) => {
+export const ToonDrone: React.FC<Toon> = ({speeds, x = 0, z = 0, y = 0, pitch = 0, roll = 0, yaw = 0, eyes = 'happy', gyro = 0, arrows, spinArrows}) => {
   const t = useCurrentFrame() / 30;
-  return <group position={[0, y, 0]} rotation={[pitch, yaw, roll]}>
+  return <group position={[x, y, z]} rotation={[pitch, yaw, roll]}>
     {/* round body */}
     <mesh scale={[1, 0.62, 1]}><sphereGeometry args={[0.95, 40, 40]} /><meshToonMaterial color="#f4f7fb" /></mesh>
     <mesh position={[0, 0.42, 0]} scale={[1, 0.35, 1]}><sphereGeometry args={[0.6, 32, 32]} /><meshToonMaterial color="#00d26a" /></mesh>
@@ -80,15 +80,13 @@ const Cloud = ({x, y, z, s}) => <group position={[x, y, z]} scale={s}>
   {[[0, 0, 0, 1], [0.9, -0.1, 0, 0.75], [-0.9, -0.15, 0, 0.7], [0.4, 0.45, 0, 0.7]].map(([a, b, c, r], i) => <mesh key={i} position={[a, b, c]}><sphereGeometry args={[r, 20, 20]} /><meshToonMaterial color="#ffffff" /></mesh>)}
 </group>;
 
-export const ToonScene: React.FC<Toon & {cam?: [number, number, number]; look?: [number, number, number]; children?: React.ReactNode}> = ({cam = [1.2, 3, 12], look = [0, 0.3, 0], children, ...p}) => {
+export const ToonScene: React.FC<Toon & {clouds?: boolean; cam?: [number, number, number]; look?: [number, number, number]; children?: React.ReactNode}> = ({cam = [1.2, 3, 12], look = [0, 0.3, 0], children, clouds = true, ...p}) => {
   const {width, height} = useVideoConfig();
   const t = useCurrentFrame() / 30;
   return <ThreeCanvas width={width} height={height} camera={{position: cam, fov: 42}} onCreated={({camera}) => camera.lookAt(...look)}>
     <ambientLight intensity={1.1} />
     <directionalLight position={[4, 8, 5]} intensity={2.4} />
-    <Cloud x={-5 + Math.sin(t / 5)} y={3.5} z={-8} s={1.2} />
-    <Cloud x={6} y={1.5} z={-10} s={1.5} />
-    <Cloud x={-3} y={-2.5} z={-6} s={0.8} />
+    {clouds ? <><Cloud x={-5 + Math.sin(t / 5)} y={3.5} z={-8} s={1.2} /><Cloud x={6} y={1.5} z={-10} s={1.5} /><Cloud x={-3} y={-2.5} z={-6} s={0.8} /></> : null}
     <ToonDrone {...p} />
     {/* soft ground shadow */}
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.6, 0]}><circleGeometry args={[1.6 - Math.min(1, (p.y ?? 0) * 0.25), 40]} /><meshBasicMaterial color="#0a3d6b" transparent opacity={0.18} /></mesh>
