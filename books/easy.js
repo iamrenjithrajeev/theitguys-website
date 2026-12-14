@@ -2,7 +2,7 @@
 // that keeps the author's voice, names and meaning. Text goes to the book-ai
 // function in small batches, starting where the reader is. Results are kept on
 // this device, so a chapter is only simplified once.
-import { ai, toast, openSignIn } from './app.js';
+import { ai, toast, openSignIn } from './app.js?v=287767';
 
 const KEY = 'itg_easy_v1:';
 const MAX = 3000, BATCH = 8, TOTAL = 8000;

@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%2316181d'/><text x='9.5' y='23' font-size='19' font-family='Georgia' font-style='italic' fill='%23fbfaf7'>B</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=287767">
 <script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
@@ -66,8 +66,8 @@
 </main>
 
 <script type="module">
-import { mountAccount, brandHTML, initAccounts, openSignIn, shareBook, myShares, deleteShare, esc, toast } from './app.js';
-import { pdfToChapters, textToChapters } from './pdftext.js';
+import { mountAccount, brandHTML, initAccounts, openSignIn, shareBook, myShares, deleteShare, esc, toast } from './app.js?v=287767';
+import { pdfToChapters, textToChapters } from './pdftext.js?v=287767';
 document.getElementById('brand').innerHTML = brandHTML();
 mountAccount(document.getElementById('acct'));
 const $ = (id) => document.getElementById(id);
