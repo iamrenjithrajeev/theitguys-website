@@ -377,3 +377,24 @@ form.inline .f{flex:1;min-width:200px}
 .narrmenu .seg button{flex:1;display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:38px;padding:7px 8px;width:auto}
 .narrmenu .sm-sub{margin:8px 10px 4px;font-size:.78rem;color:var(--faint);font-weight:550}
 .narrmenu details summary{padding:10px;font-size:.85rem;color:var(--dim);cursor:pointer}
+
+/* ---------- about / easier English / sharing ---------- */
+.about{padding:4px 2px 20px;font-size:.92rem;line-height:1.55}
+.about h4{margin:16px 0 4px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.about ul{margin:0;padding-left:18px}.about li{margin:4px 0}
+.about .ab-sum{font-family:var(--serif,Newsreader,Georgia,serif);font-size:1.05rem}
+.about a{color:var(--accent)}
+.easy-btn[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+article p.easing{opacity:.55;transition:opacity .3s}
+.easy-on p.easy{border-left:2px solid color-mix(in srgb,var(--accent) 45%,transparent);padding-left:12px;margin-left:-14px}
+.share-form h2{margin-top:22px;font-size:1.05rem}.share-form h2:first-child{margin-top:0}
+.share-form textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+.rights{display:grid;gap:8px;margin:6px 0 12px}
+.rights label{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.rights label input{grid-row:span 2;margin-top:4px}.rights small{color:var(--dim)}
+.rights label:has(input:checked){border-color:var(--accent)}
+.st-pending{background:#f3e7c9;color:#6b4e12}.st-approved{background:#d9efe0;color:#1f5a35}.st-rejected{background:#f3d6d6;color:#7a2424}
+.review{margin-bottom:16px}.review h2 small{font-weight:400;color:var(--dim);font-size:.85rem}
+.review .mini{columns:2;font-size:.85rem}.review .sample{white-space:pre-wrap;font-size:.9rem;color:var(--dim)}
+.shared-by{font-size:.78rem;color:var(--dim)}
+@media (max-width:640px){.easy-btn{padding:6px 9px;font-size:.78rem}}

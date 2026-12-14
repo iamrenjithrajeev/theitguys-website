@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Share a book | Books by The IT Guys</title>
+<meta name="description" content="Found a free book worth reading? Share it with other readers.">
+<meta name="theme-color" content="#fbfaf7">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%2316181d'/><text x='9.5' y='23' font-size='19' font-family='Georgia' font-style='italic' fill='%23fbfaf7'>B</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./" id="brand"></a>
+  <span class="spacer"></span>
+  <a class="btn ghost sm hide-sm" href="./#library">Library</a>
+  <div class="acct" id="acct"></div>
+</div></header>
+
+<main class="wrap me">
+  <section class="me-hero">
+    <div>
+      <span class="eyebrow">Share with other readers</span>
+      <h1>Share a book you loved</h1>
+      <p class="lede">Upload a free book and tell people why it's worth their time. We check every book before it goes on the shelf, then add a short briefing and a few interesting facts.</p>
+    </div>
+  </section>
+
+  <section class="block" id="gate" hidden>
+    <div class="panel"><h2>Sign in to share</h2><p>Sharing needs a free account, so we know who recommended what.</p><button class="btn accent" id="gateBtn">Sign in or sign up</button></div>
+  </section>
+
+  <section class="block" id="formBlock" hidden>
+    <form class="panel share-form" id="form">
+      <h2>1. The file</h2>
+      <label class="f"><span>PDF or plain text (.txt), up to 25 MB</span><input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain" required></label>
+      <p class="why" id="fileInfo">We turn it into chapters in your browser. Nothing is uploaded until you press Share.</p>
+
+      <h2>2. About it</h2>
+      <label class="f"><span>Title</span><input name="title" maxlength="200" required></label>
+      <label class="f"><span>Author</span><input name="author" maxlength="200" required></label>
+      <label class="f"><span>Year first published (optional)</span><input name="year" maxlength="20" placeholder="e.g. 1910"></label>
+      <label class="f"><span>Why should people read it?</span><textarea name="note" maxlength="600" rows="3" required placeholder="One or two lines in your own words."></textarea></label>
+
+      <h2>3. Is it free to share?</h2>
+      <div class="rights">
+        <label><input type="radio" name="rights" value="public-domain" required> <b>Public domain</b><small>Old enough that copyright has ended. In India and most places that means the author died more than 60–70 years ago.</small></label>
+        <label><input type="radio" name="rights" value="creative-commons"> <b>Creative Commons</b><small>The author released it with a licence that allows sharing (it says "CC BY" or similar inside).</small></label>
+        <label><input type="radio" name="rights" value="own-work"> <b>I wrote it</b><small>You are the author and you're happy for anyone to read it here for free.</small></label>
+      </div>
+      <label class="f"><span>Where did you get it? (link, optional)</span><input name="source_url" type="url" maxlength="500" placeholder="https://archive.org/details/…"></label>
+      <label class="switch"><input type="checkbox" id="ok" required> I confirm this book is free to share, and it isn't a book that's still being sold under copyright.</label>
+      <p class="why">A book you bought, or a free PDF of a recent book found online, usually can't be shared, even if it's easy to download. If you're unsure, ask us first.</p>
+
+      <div class="ctas"><button class="btn accent" id="send" disabled>Share for review</button><span class="why" id="status"></span></div>
+    </form>
+  </section>
+
+  <section class="block" id="mineBlock" hidden>
+    <div class="block-head"><h2>Books you've shared</h2></div>
+    <div class="mgroup" id="mine"></div>
+  </section>
+</main>
+
+<script type="module">
+import { mountAccount, brandHTML, initAccounts, openSignIn, shareBook, myShares, deleteShare, esc, toast } from './app.js';
+import { pdfToChapters, textToChapters } from './pdftext.js';
+document.getElementById('brand').innerHTML = brandHTML();
+mountAccount(document.getElementById('acct'));
+const $ = (id) => document.getElementById(id);
+const form = $('form'); let parsed = null;
+
+$('gateBtn').onclick = () => openSignIn('up');
+initAccounts((u) => { $('gate').hidden = !!u; $('formBlock').hidden = !u; $('mineBlock').hidden = !u; if (u) renderMine(); });
+
+$('file').addEventListener('change', async () => {
+  const f = $('file').files[0]; parsed = null; $('send').disabled = true;
+  if (!f) return;
+  if (f.size > 25e6) { $('fileInfo').textContent = 'That file is over 25 MB. Try a smaller copy.'; return; }
+  $('fileInfo').textContent = 'Reading the file…';
+  try {
+    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+      parsed = await pdfToChapters(await f.arrayBuffer(), (n, t) => { $('fileInfo').textContent = `Reading page ${n} of ${t}…`; });
+    } else parsed = textToChapters(await f.text());
+    if (!parsed.words || parsed.words < 300) { parsed = null; $('fileInfo').textContent = 'We could not find much text in that file. Scanned PDFs (photos of pages) do not work yet.'; return; }
+    $('fileInfo').textContent = `Found ${parsed.chapters.length} chapter${parsed.chapters.length === 1 ? "" : "s"} and about ${parsed.words.toLocaleString()} words.`;
+    if (!form.title.value && parsed.title) form.title.value = parsed.title.slice(0, 200);
+    if (!form.title.value) form.title.value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+    $('send').disabled = false;
+  } catch (e) { console.error(e); $('fileInfo').textContent = 'Could not read that file. Is it a normal PDF or .txt?'; }
+});
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!parsed) return;
+  $('send').disabled = true; $('status').textContent = 'Sending…';
+  const v = Object.fromEntries(new FormData(form));
+  try {
+    await shareBook({
+      title: v.title.trim(), author: v.author.trim(), year: v.year.trim() || null, note: v.note.trim(), rights: v.rights,
+      source_url: v.source_url.trim() || null, words: parsed.words, chapter_count: parsed.chapters.length, chapters: parsed.chapters
+    });
+    toast('Thanks! Your book is waiting for review.');
+    form.reset(); parsed = null; $('fileInfo').textContent = ''; $('status').textContent = '';
+    renderMine();
+  } catch (err) {
+    $('status').textContent = /limit|5 a day/i.test(err.message) ? 'You can share up to 5 books a day.' : /too large|check/i.test(err.message) ? 'That book is too large to share here.' : 'Could not share it: ' + err.message;
+    $('send').disabled = false;
+  }
+});
+
+const LABEL = { pending: 'Waiting for review', approved: 'On the shelf', rejected: 'Not added' };
+async function renderMine() {
+  const l = await myShares();
+  $('mine').innerHTML = l.length ? l.map((b) => `<div class="mrow"><div><b>${esc(b.title)}</b> <small>${esc(b.author)}</small><br><span class="tag st-${b.status}">${LABEL[b.status]}</span>${b.review_note ? ` <small>${esc(b.review_note)}</small>` : ''}</div>
+    <div>${b.status === 'approved' ? `<a class="btn ghost sm" href="read.html?b=${b.slug}">Read</a>` : ''}<button class="btn ghost sm" data-del="${b.id}">Remove</button></div></div>`).join('') : '<p class="empty">Nothing shared yet.</p>';
+}
+$('mine').addEventListener('click', async (e) => {
+  const d = e.target.closest('[data-del]'); if (!d) return;
+  if (!confirm('Remove this book?')) return;
+  await deleteShare(d.dataset.del); renderMine();
+});
+</script>
+</body>
+</html>

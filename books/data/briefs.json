@@ -1,0 +1,197 @@
+{
+  "meditations": {
+    "summary": "The private notebook of a Roman emperor, written to himself during long military campaigns. Marcus Aurelius reminds himself how to stay calm, fair and useful when people are difficult and life is short.",
+    "who_for": "Anyone who overthinks, gets angry easily, or wants a steady mind under pressure.",
+    "facts": [
+      "It was never meant to be published: Marcus wrote it for himself, and its original Greek title means roughly 'To Himself'.",
+      "He wrote much of it while commanding Rome's armies on the Danube frontier, in the 170s AD.",
+      "Book I is a thank-you list: he names what he learned from each family member and teacher.",
+      "He was one of Rome's most powerful men, yet the book is mostly about humility and self-control.",
+      "It has been a favourite of leaders, soldiers and athletes for centuries, and still sells widely today."
+    ],
+    "themes": [
+      "stoicism",
+      "calm",
+      "self-discipline",
+      "mortality",
+      "duty"
+    ],
+    "start_with": "Book II: its first paragraph is a famous morning routine for dealing with difficult people.",
+    "difficulty": "moderate",
+    "start": 1
+  },
+  "art-of-war": {
+    "summary": "A short ancient Chinese guide to strategy, in thirteen chapters. Sun Tzu argues that the best victories are won by planning, knowing yourself and your opponent, and avoiding needless fights.",
+    "who_for": "Anyone interested in strategy, competition, negotiation or leadership.",
+    "facts": [
+      "It is around 2,500 years old and one of the oldest books on strategy in the world.",
+      "Its most famous idea is that the greatest skill is to win without fighting at all.",
+      "Each chapter is very short; you can read the whole book in about an hour.",
+      "It is studied today in military academies and business schools alike.",
+      "This is Lionel Giles's 1910 translation, the first widely read English version."
+    ],
+    "themes": [
+      "strategy",
+      "leadership",
+      "deception",
+      "planning"
+    ],
+    "start_with": "Chapter III, 'Attack by Stratagem', for the famous 'know the enemy and know yourself'.",
+    "difficulty": "easy",
+    "start": 8
+  },
+  "the-prince": {
+    "summary": "Machiavelli's blunt handbook on how rulers gain and keep power, written in 1513. It describes how politics really works rather than how it ought to work.",
+    "who_for": "Readers curious about power, politics and human nature, and why 'Machiavellian' became a word.",
+    "facts": [
+      "Machiavelli wrote it after losing his government job in Florence, hoping to win favour with the Medici family.",
+      "It was only published in 1532, five years after his death.",
+      "Its famous question is whether it is better for a ruler to be loved or feared.",
+      "The Catholic Church banned it in 1559.",
+      "Many readers still argue over whether it is sincere advice or quiet satire."
+    ],
+    "themes": [
+      "power",
+      "politics",
+      "leadership",
+      "human nature"
+    ],
+    "start_with": "Chapter XVII, on whether it is better to be loved or feared.",
+    "difficulty": "moderate",
+    "start": 18
+  },
+  "sherlock-holmes": {
+    "summary": "Twelve short detective stories in which Sherlock Holmes and Dr Watson solve strange cases in Victorian London, from a royal blackmail to a red-headed man hired for a mysterious job.",
+    "who_for": "Anyone who loves puzzles, mysteries, or learning to notice small details.",
+    "facts": [
+      "The stories first appeared in The Strand Magazine in 1891 and 1892 and made Holmes a sensation.",
+      "Arthur Conan Doyle was a doctor; he based Holmes's methods partly on his teacher, Dr Joseph Bell.",
+      "'A Scandal in Bohemia' introduces Irene Adler, one of the few people to outwit Holmes.",
+      "Each story is about 30 to 45 minutes long, perfect for one sitting.",
+      "Holmes never says 'Elementary, my dear Watson' in these stories."
+    ],
+    "themes": [
+      "mystery",
+      "deduction",
+      "observation",
+      "victorian london"
+    ],
+    "start_with": "'The Redheaded League', one of the cleverest and funniest of the cases.",
+    "difficulty": "easy",
+    "start": 1
+  },
+  "study-in-scarlet": {
+    "summary": "The very first Sherlock Holmes novel, where Watson meets Holmes, moves into 221B Baker Street, and watches him solve a murder that leads back to a story of revenge in the American West.",
+    "who_for": "Mystery fans, and anyone who wants to see how the famous detective began.",
+    "facts": [
+      "It was published in 1887 and Conan Doyle was paid only £25 for it.",
+      "Chapter II, 'The Science of Deduction', is where Holmes first explains his method of reading people.",
+      "The second half suddenly moves to Utah to tell the murderer's backstory.",
+      "Watson's first meeting with Holmes includes the famous line 'You have been in Afghanistan, I perceive.'"
+    ],
+    "themes": [
+      "mystery",
+      "deduction",
+      "observation",
+      "revenge"
+    ],
+    "start_with": "Chapter II, 'The Science of Deduction', for Holmes's method in his own words.",
+    "difficulty": "easy",
+    "start": 1
+  },
+  "franklin": {
+    "summary": "Benjamin Franklin tells his own life story, from a runaway apprentice printer to one of America's founders. It is full of practical lessons on work, money, habits and getting along with people.",
+    "who_for": "Anyone building better habits, starting out in work, or interested in self-improvement.",
+    "facts": [
+      "Franklin wrote it in pieces over nearly 20 years and never finished it; it stops in the 1750s.",
+      "It contains his famous plan of 13 virtues, which he tracked daily in a little notebook.",
+      "He arrived in Philadelphia at 17 with almost no money and a loaf of bread under each arm.",
+      "It is often called the first great American self-help book."
+    ],
+    "themes": [
+      "habits",
+      "self-improvement",
+      "work",
+      "history"
+    ],
+    "start_with": "Chapter IX, \"Plan for Attaining Moral Perfection\", where he describes his 13 virtues and how he tracked them.",
+    "difficulty": "moderate",
+    "start": 9
+  },
+  "epictetus": {
+    "summary": "The teachings of Epictetus, a Greek philosopher who was born a slave. Its core idea is simple: some things are up to us and some are not, and peace comes from focusing only on the first.",
+    "who_for": "Anyone dealing with stress, worry or things they cannot control.",
+    "facts": [
+      "Epictetus was born into slavery around 50 AD and later became a famous teacher.",
+      "He wrote nothing himself; his student Arrian recorded his lessons.",
+      "The Enchiridion means 'handbook': something to keep close at hand.",
+      "Marcus Aurelius, the emperor behind Meditations, learned from Epictetus's teachings."
+    ],
+    "themes": [
+      "stoicism",
+      "calm",
+      "control",
+      "freedom"
+    ],
+    "start_with": "The Enchiridion: the whole idea in under an hour.",
+    "difficulty": "moderate",
+    "start": 0
+  },
+  "seneca": {
+    "summary": "Essays by Seneca, the Roman philosopher, statesman and tutor to the emperor Nero, on anger, the shortness of life, peace of mind and how to live well.",
+    "who_for": "Readers who want practical, down-to-earth wisdom about time, anger and happiness.",
+    "facts": [
+      "Seneca was one of the richest men in Rome while writing about simple living.",
+      "'On the Shortness of Life' argues that life is long enough, if we stop wasting it.",
+      "He was ordered to take his own life by Nero in 65 AD.",
+      "His essays are written as letters or speeches to friends and family, which makes them personal and easy to follow."
+    ],
+    "themes": [
+      "stoicism",
+      "time",
+      "anger",
+      "happiness"
+    ],
+    "start_with": "'On the Shortness of Life', one of the most quoted essays ever written.",
+    "difficulty": "moderate",
+    "start": 4
+  },
+  "walden": {
+    "summary": "Henry David Thoreau's account of living alone for two years in a cabin he built by Walden Pond, and what it taught him about simplicity, nature and living deliberately.",
+    "who_for": "Anyone who feels too busy, too online, or wants to live more simply.",
+    "facts": [
+      "Thoreau lived at Walden Pond from 1845 to 1847, though the book compresses it into one year.",
+      "The cabin was only about 3 by 4.5 metres, and he listed every cent it cost to build.",
+      "The pond was only about two kilometres from town; he often walked in to visit.",
+      "It contains the famous line about wanting to 'live deliberately'."
+    ],
+    "themes": [
+      "simplicity",
+      "nature",
+      "solitude",
+      "philosophy"
+    ],
+    "start_with": "'Where I Lived, and What I Lived For', for why he went to the woods.",
+    "difficulty": "challenging",
+    "start": 1
+  },
+  "emerson-essays": {
+    "summary": "Ralph Waldo Emerson's essays on trusting yourself, friendship, nature and thinking independently. 'Self-Reliance' is one of the most influential essays in American writing.",
+    "who_for": "Anyone who needs a push to trust their own judgement and ignore the crowd.",
+    "facts": [
+      "'Self-Reliance' was published in 1841 and is still quoted constantly.",
+      "Emerson was Thoreau's friend and mentor; Walden was built on Emerson's land.",
+      "He wrote 'A foolish consistency is the hobgoblin of little minds.'",
+      "Emerson trained as a minister but left the church to lecture and write."
+    ],
+    "themes": [
+      "self-trust",
+      "philosophy",
+      "nature",
+      "independence"
+    ],
+    "start_with": "'Self-Reliance': the essay that made him famous.",
+    "difficulty": "challenging",
+    "start": 1
+  }
+}

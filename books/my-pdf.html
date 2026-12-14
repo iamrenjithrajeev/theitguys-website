@@ -25,6 +25,7 @@
   <a class="brand" href="./" id="brand"></a>
   <span class="title" id="topTitle">Your own PDF</span>
   <span class="spacer"></span>
+  <button class="btn ghost sm easy-btn" id="easyBtn" aria-pressed="false" hidden title="Rewrite this page in easier English, keeping the author's style">Easier English</button>
   <button class="btn ghost sm" id="closeBook" hidden>Close book</button>
 </div></header>
 
@@ -82,6 +83,8 @@ import { getState, setPref, getPref, applyTheme, esc, ICON, brandHTML, toast, ke
 import { createSpeaker } from './tts.js';
 import { setupPlayer } from './player-ui.js';
 import { wordAt, showCard, closeCard } from './dict.js';
+import { pageBlocks, title } from './pdftext.js';
+import { createEasy } from './easy.js';
 applyTheme();
 const $ = (id) => document.getElementById(id);
 $('brand').innerHTML = brandHTML();
@@ -140,44 +143,6 @@ drop.addEventListener('drop', (e) => { e.preventDefault(); addFile(e.dataTransfe
 await renderShelf();
 
 // ---------- turn PDF pages into paragraphs and headings ----------
-const isCaps = (t) => t.length >= 3 && t.length <= 70 && (t.match(/[A-Z]/g) || []).length >= 3 && t === t.toUpperCase() && !/[.:;,]$/.test(t.replace(/(JR|SR|DR|MR)\.$/, ''));
-function pageBlocks(items) {
-  const lines = [];
-  let line = null;
-  for (const it of items) {
-    if (!('str' in it)) continue;
-    const y = Math.round(it.transform[5]), h = Math.abs(it.transform[3]) || 10;
-    if (!line || Math.abs(line.y - y) > h * 0.5) { line = { y, h, x: it.transform[4], text: '' }; lines.push(line); }
-    line.text += it.str;
-  }
-  const paras = [];
-  let cur = '', prev = null;
-  const flush = () => { if (cur) paras.push(cur); cur = ''; };
-  for (const l of lines) {
-    const t = l.text.replace(/\s+/g, ' ').trim();
-    if (!t) { flush(); prev = null; continue; }
-    const gap = prev ? prev.y - l.y : 0;
-    const newPara = !prev || gap > prev.h * 1.8 || (/[.!?:”"]$/.test(cur) && l.x > prev.x + 8) || isCaps(t) || isCaps(cur);
-    if (newPara) flush();
-    cur = cur ? (cur.endsWith('-') ? cur.slice(0, -1) + t : cur + ' ' + t) : t;
-    prev = l;
-  }
-  flush();
-  // An all-caps line is a title; a short all-caps line right after it is the author.
-  const out = [];
-  for (let i = 0; i < paras.length; i++) {
-    const t = paras[i];
-    if (/^\d{1,4}$/.test(t)) continue; // bare page number
-    if (isCaps(t)) {
-      const next = paras[i + 1];
-      if (next && isCaps(next) && next.split(' ').length <= 5) { out.push({ h: t, by: next }); i++; }
-      else out.push({ h: t });
-    } else out.push(t);
-  }
-  return out;
-}
-const title = (t) => t.toLowerCase().replace(/(^|[\s"'(-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Of|The|And|A|An|In|On|To|For|With|By)\b(?!$)/g, (w, x, i) => (i ? w.toLowerCase() : w));
-
 let doc, pages = [], pageIdx = 0, paras = [], bookId = '', bookName = '', outline = [], sections = [];
 const art = $('art');
 
@@ -188,7 +153,7 @@ async function openPdf(id, name, data) {
     pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
     doc = await pdfjs.getDocument({ data: data.slice(0) }).promise;
   } catch (err) { $('status').textContent = 'Could not open this PDF: ' + err.message; return; }
-  bookId = id; bookName = name; pages = new Array(doc.numPages); outline = []; sections = [];
+  bookId = id; bookName = name; pages = new Array(doc.numPages); outline = []; sections = []; $('easyBtn').hidden = false;
   try {
     for (const o of (await doc.getOutline()) || []) {
       const dest = typeof o.dest === 'string' ? await doc.getDestination(o.dest) : o.dest;
@@ -257,6 +222,7 @@ async function showPage(i, p = 0, keepPlaying = false) {
     (pi >= 0 || blocks.length ? body : '<p class="empty">No text on this page (it may be a picture or a scan).</p>') +
     `<div class="chapnav">${pageIdx > 0 ? `<button data-go="${pageIdx - 1}"><small>← Previous</small>Page ${pageIdx}</button>` : ''}${pageIdx < doc.numPages - 1 ? `<button class="nx" data-go="${pageIdx + 1}"><small>Next →</small>Page ${pageIdx + 2}</button>` : ''}</div>`;
   paras = [...art.querySelectorAll('p[data-i]')];
+  if (easy && easy.on) easy.refresh();
   $('pages').querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', String(+a.dataset.pg === pageIdx)));
   if (!keepPlaying) speaker.stop();
   speaker.jump(Math.min(p, Math.max(0, paras.length - 1)));
@@ -325,6 +291,14 @@ $('marks').addEventListener('click', (e) => {
 });
 
 // ---------- listening ----------
+// Easier English for your own PDF: the text is sent only to be rewritten and is never stored on the server.
+let easy;
+const easyBtn = $('easyBtn');
+easyBtn.onclick = () => {
+  easy ||= createEasy({ paras: () => paras, key: () => 'pdf:' + bookId + ':' + pageIdx, book: bookName, privateText: true, startAt: () => speaker.index || 0,
+    onChange: (on) => { easyBtn.setAttribute('aria-pressed', String(on)); art.classList.toggle('easy-on', on); } });
+  easy.toggle();
+};
 const speaker = createSpeaker({
   count: () => paras.length,
   text: (i) => paras[i]?.textContent,

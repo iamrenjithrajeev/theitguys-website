@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review shared books | Books by The IT Guys</title>
+<meta name="description" content="Admin: review books shared by readers.">
+<meta name="theme-color" content="#fbfaf7">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%2316181d'/><text x='9.5' y='23' font-size='19' font-family='Georgia' font-style='italic' fill='%23fbfaf7'>B</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<meta name="robots" content="noindex">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./" id="brand"></a>
+  <span class="spacer"></span>
+  <div class="acct" id="acct"></div>
+</div></header>
+<main class="wrap me">
+  <section class="me-hero"><div><span class="eyebrow">Admin</span><h1>Review shared books</h1>
+    <p class="lede">Check that each book really is free to share before approving it. Approving also writes its briefing (when the AI key is set up).</p>
+    <div class="seg" id="tabs"><button data-s="pending" aria-pressed="true">Waiting</button><button data-s="approved">On the shelf</button><button data-s="rejected">Not added</button></div>
+  </div></section>
+  <section class="block"><div id="list"><p class="empty">Loading…</p></div></section>
+</main>
+<script type="module">
+import { mountAccount, brandHTML, initAccounts, isAdmin, reviewQueue, setReview, deleteShare, ai, aiStatus, esc, toast } from './app.js';
+document.getElementById('brand').innerHTML = brandHTML();
+mountAccount(document.getElementById('acct'));
+const list = document.getElementById('list');
+let status = 'pending', books = [];
+const RIGHTS = { 'public-domain': 'Public domain', 'creative-commons': 'Creative Commons', 'own-work': 'Their own work' };
+initAccounts(async (u) => {
+  if (!u || !(await isAdmin())) { list.innerHTML = '<p class="empty">This page is only for library admins.</p>'; return; }
+  load();
+});
+document.getElementById('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  status = b.dataset.s; document.querySelectorAll('#tabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); load();
+});
+async function load() {
+  list.innerHTML = '<p class="empty">Loading…</p>';
+  books = await reviewQueue(status);
+  const aiOn = await aiStatus();
+  list.innerHTML = books.length ? books.map((b, i) => {
+    const first = b.chapters.find((c) => c.blocks)?.blocks.filter((x) => typeof x === 'string').slice(0, 2).join('\n\n') || '';
+    return `<article class="panel review" data-i="${i}">
+      <h2>${esc(b.title)} <small>${esc(b.author)}${b.year ? ' · ' + esc(b.year) : ''}</small></h2>
+      <p><b>Shared by</b> @${esc(b.shared_by || '?')} · <b>${RIGHTS[b.rights]}</b> · ${b.chapters.length} chapter${b.chapters.length === 1 ? "" : "s"} · ${(b.words || 0).toLocaleString()} words${b.source ? ` · <a href="${esc(b.source)}" target="_blank" rel="noopener nofollow">source</a>` : ''}</p>
+      <p class="why">"${esc(b.note)}"</p>
+      <details><summary>Chapters and first lines</summary><ol class="mini">${b.chapters.slice(0, 40).map((c) => `<li>${esc(c.title)} <small>${c.words}w</small></li>`).join('')}</ol><p class="sample">${esc(first.slice(0, 1200))}</p></details>
+      ${b.brief ? `<details><summary>Briefing</summary><p>${esc(b.brief.summary || '')}</p><ul>${(b.brief.facts || []).map((f) => `<li>${esc(f)}</li>`).join('')}</ul></details>` : ''}
+      <label class="f"><span>Note to the reader (shown to them if you reject)</span><input class="note" maxlength="300" value="${esc(b.review_note || '')}"></label>
+      <div class="ctas">
+        ${status !== 'approved' ? '<button class="btn accent" data-a="approve">Approve</button>' : `<a class="btn ghost sm" href="read.html?b=${b.slug}">Open</a>`}
+        ${status !== 'rejected' ? '<button class="btn ghost" data-a="reject">Reject</button>' : ''}
+        ${aiOn ? `<button class="btn ghost" data-a="brief">${b.brief ? 'Rewrite' : 'Write'} briefing</button>` : '<span class="why">AI briefings are off until the Gemini key is added.</span>'}
+        <button class="btn ghost" data-a="delete">Delete</button>
+      </div></article>`;
+  }).join('') : '<p class="empty">Nothing here.</p>';
+}
+list.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-a]'); if (!btn) return;
+  const card = btn.closest('[data-i]'), b = books[+card.dataset.i], note = card.querySelector('.note').value.trim();
+  btn.disabled = true;
+  try {
+    if (btn.dataset.a === 'approve') {
+      if (!b.brief && await aiStatus()) { btn.textContent = 'Writing briefing…'; await ai({ action: 'brief', id: b.id }).catch((x) => toast('Briefing failed: ' + x.message)); }
+      await setReview(b.id, 'approved', note); toast('Approved');
+    } else if (btn.dataset.a === 'reject') { await setReview(b.id, 'rejected', note || 'This book could not be added.'); toast('Rejected'); }
+    else if (btn.dataset.a === 'brief') { btn.textContent = 'Writing…'; await ai({ action: 'brief', id: b.id }); toast('Briefing saved'); }
+    else if (btn.dataset.a === 'delete') { if (!confirm('Delete for good?')) { btn.disabled = false; return; } await deleteShare(b.id); }
+    load();
+  } catch (x) { toast(x.message); btn.disabled = false; }
+});
+</script>
+</body>
+</html>

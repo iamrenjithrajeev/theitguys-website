@@ -16,6 +16,7 @@
   <a class="brand" href="./" id="brand"></a>
   <span class="title" id="topTitle"></span>
   <span class="spacer"></span>
+  <button class="btn ghost sm easy-btn" id="easyBtn" aria-pressed="false" title="Rewrite this chapter in easier English, keeping the author's style">Easier English</button>
   <button class="icon-btn" id="bmBtn" title="Bookmark this spot" aria-label="Bookmark this spot"></button>
   <div class="acct" id="acct"></div>
   <span class="progress-line" id="pline"></span>
@@ -26,11 +27,13 @@
     <div class="side-book"><span id="sideCover"></span><div><h2 id="bookTitle"></h2><p class="by" id="bookBy"></p></div></div>
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected="true" data-tab="toc">Chapters</button>
+      <button role="tab" aria-selected="false" data-tab="about">About</button>
       <button role="tab" aria-selected="false" data-tab="find">Search</button>
       <button role="tab" aria-selected="false" data-tab="marks">Bookmarks</button>
       <button role="tab" aria-selected="false" data-tab="opts">Settings</button>
     </div>
     <nav class="toc" data-panel="toc" id="toc" aria-label="Chapters"></nav>
+    <div data-panel="about" class="about" id="about" hidden></div>
     <div data-panel="find" hidden>
       <input type="search" id="find" placeholder="Search inside this book" aria-label="Search inside this book">
       <div class="results" id="findResults"></div>
@@ -63,7 +66,8 @@
 </div></div>
 
 <script type="module">
-import { book, getState, setProgress, addBookmark, removeBookmark, setPref, getPref, onChange, mountAccount, mins, esc, cover, ICON, brandHTML, toast, keepAwake } from './app.js';
+import { book, getState, setProgress, addBookmark, removeBookmark, setPref, getPref, onChange, mountAccount, mins, esc, cover, ICON, brandHTML, toast, keepAwake, briefs } from './app.js';
+import { createEasy } from './easy.js';
 import { wordAt, showCard, closeCard } from './dict.js';
 import { supported, createSpeaker } from './tts.js';
 import { setupPlayer } from './player-ui.js';
@@ -87,7 +91,8 @@ try { B = await book(slug); } catch (e) {
 document.title = B.title + ' | The IT Guys Books';
 document.getElementById('bookTitle').textContent = B.title;
 document.getElementById('sideCover').outerHTML = cover(B);
-document.getElementById('bookBy').textContent = B.author + (B.translator ? ', translated by ' + B.translator : '') + ' · ' + B.year;
+document.getElementById('bookBy').textContent = B.author + (B.translator ? ', translated by ' + B.translator : '') + (B.year ? ' · ' + B.year : '');
+if (B.community) document.getElementById('bookBy').insertAdjacentHTML('beforeend', `<br><small>Shared by @${esc(B.shared_by || 'a reader')}</small>`);
 
 // ---------- chapters ----------
 const toc = document.getElementById('toc');
@@ -108,6 +113,7 @@ function openChapter(c, p = 0, scrollTop = false, keepPlaying = false) {
     <div class="chapnav">${ci > 0 ? `<a href="?b=${slug}&c=${ci - 1}" data-go="${ci - 1}"><small>← Previous</small>${esc(B.chapters[ci - 1].title)}</a>` : ''}
     ${ci < B.chapters.length - 1 ? `<a class="nx" href="?b=${slug}&c=${ci + 1}" data-go="${ci + 1}"><small>Next chapter →</small>${esc(B.chapters[ci + 1].title)}</a>` : '<a class="nx" href="./"><small>You finished the book 🎉</small>Back to the library</a>'}</div>`;
   paras = [...art.querySelectorAll('p[data-i]')];
+  if (easy) easy.refresh();
   const sv = getState().progress[slug];
   toc.querySelectorAll('a').forEach((a) => { a.setAttribute('aria-current', String(+a.dataset.c === ci)); a.classList.toggle('done', +a.dataset.c < Math.max(ci, sv ? sv.c : 0)); });
   toc.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
@@ -344,6 +350,33 @@ const dictOn = document.getElementById('dictOn');
 dictOn.checked = getPref('dict');
 dictOn.onchange = () => setPref('dict', dictOn.checked);
 size.oninput = () => setPref('size', +size.value);
+
+// ---------- about this book ----------
+const DIFF = { easy: 'Easy read', medium: 'Takes some focus', hard: 'Slow, rewarding read' };
+briefs().then((all) => {
+  const br = all[slug] || B.brief, el = document.getElementById('about');
+  if (!br) { el.innerHTML = `<p>${esc(B.about || 'No briefing yet.')}</p>`; return; }
+  const st = br.start != null && B.chapters[br.start] ? `<a href="?b=${slug}&c=${br.start}" data-c="${br.start}">${esc(br.start_with)}</a>` : esc(br.start_with || '');
+  el.innerHTML = `<p class="ab-sum">${esc(br.summary || '')}</p>
+    ${br.who_for ? `<h4>Who will enjoy it</h4><p>${esc(br.who_for)}</p>` : ''}
+    ${br.facts && br.facts.length ? `<h4>Interesting facts</h4><ul>${br.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+    ${br.themes && br.themes.length ? `<h4>Big ideas</h4><p class="ab-tags">${br.themes.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')}</p>` : ''}
+    ${st ? `<h4>Short on time? Start here</h4><p>${st}</p>` : ''}
+    ${br.difficulty ? `<p class="why">${esc(DIFF[br.difficulty] || br.difficulty)}</p>` : ''}
+    ${B.community ? `<p class="why">Shared by @${esc(B.shared_by || 'a reader')}${B.note ? ': “' + esc(B.note) + '”' : ''}${B.source ? ` · <a href="${esc(B.source)}" target="_blank" rel="noopener nofollow">source</a>` : ''}</p><p class="why">Briefings are written with AI and may contain mistakes.</p>` : ''}`;
+});
+document.getElementById('about').addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-c]'); if (!a) return;
+  e.preventDefault(); openChapter(+a.dataset.c, 0, true); closeSide();
+});
+
+// ---------- easier English ----------
+const easyBtn = document.getElementById('easyBtn');
+const easy = createEasy({
+  paras: () => paras, key: () => slug + ':' + ci, book: B.title, startAt: () => speaker.index || 0,
+  onChange: (on) => { easyBtn.setAttribute('aria-pressed', String(on)); art.classList.toggle('easy-on', on); }
+});
+easyBtn.onclick = () => { easy.toggle(); if (easy.on) toast('Rewriting in easier English. Same story, simpler words.'); };
 
 // ---------- start ----------
 const saved = getState().progress[slug];

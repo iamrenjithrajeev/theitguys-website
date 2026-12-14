@@ -123,12 +123,103 @@ export function catalog() {
 }
 const bookCache = {};
 export function book(slug) {
+  if (slug.startsWith('c-')) return (bookCache[slug] ||= sharedBook(slug.slice(2)));
   bookCache[slug] ||= fetch('data/' + encodeURIComponent(slug) + '.json').then((r) => {
     if (!r.ok) throw new Error('Book not found');
     return r.json();
   });
   return bookCache[slug];
 }
+
+// ---------- books shared by readers ----------
+const COLORS = ['#3b4a6b', '#6b3b4a', '#2f5d50', '#7a5a2f', '#4a3b6b', '#2d4f6b', '#6b4a2f', '#3f5b3a'];
+const rest = async (path) => {
+  const headers = { apikey: CONFIG.supabaseAnonKey };
+  if (sb) { const { data } = await sb.auth.getSession(); if (data.session) headers.Authorization = 'Bearer ' + data.session.access_token; }
+  const r = await fetch(CONFIG.supabaseUrl + '/rest/v1/' + path, { headers });
+  if (!r.ok) throw new Error('Could not load shared books');
+  return r.json();
+};
+export function asBook(r) {
+  const n = [...r.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+  return {
+    slug: 'c-' + r.id, id: r.id, community: true, title: r.title, author: r.author, year: r.year || '', translator: '',
+    about: (r.brief && r.brief.summary) || r.note || '', note: r.note || '', tags: r.tags || [], color: COLORS[n % COLORS.length],
+    words: r.words, shared_by: r.shared_by, rights: r.rights, source: r.source_url, status: r.status, brief: r.brief,
+    chapters: r.chapters || Array.from({ length: r.chapter_count || 0 }, () => ({ title: '', words: 0 }))
+  };
+}
+const LIST = 'id,title,author,year,tags,words,chapter_count,note,brief,shared_by,rights,source_url,status,created_at';
+let communityP;
+export function communityBooks() {
+  if (!accountsOn()) return Promise.resolve([]);
+  communityP ||= rest('shared_books?status=eq.approved&order=created_at.desc&limit=60&select=' + LIST).then((l) => l.map(asBook)).catch(() => []);
+  return communityP;
+}
+async function sharedBook(id) {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('Book not found');
+  await initAccounts();
+  const l = await rest('shared_books?id=eq.' + id + '&select=' + LIST + ',chapters');
+  if (!l.length) throw new Error('Book not found');
+  return asBook(l[0]);
+}
+export async function shareBook(row) {
+  await initAccounts();
+  if (!user) throw new Error('Please sign in first.');
+  const { data, error } = await sb.from('shared_books').insert({ ...row, user_id: user.id }).select('id').single();
+  if (error) throw new Error(error.message);
+  return data.id;
+}
+export async function myShares() {
+  await initAccounts();
+  if (!user) return [];
+  const { data } = await sb.from('shared_books').select(LIST + ',review_note').eq('user_id', user.id).order('created_at', { ascending: false });
+  return (data || []).map((r) => ({ ...asBook(r), review_note: r.review_note }));
+}
+export async function isAdmin() {
+  await initAccounts();
+  if (!user) return false;
+  const { data } = await sb.rpc('is_book_admin');
+  return Boolean(data);
+}
+export async function reviewQueue(status = 'pending') {
+  const { data, error } = await sb.from('shared_books').select(LIST + ',review_note,chapters').eq('status', status).order('created_at', { ascending: true }).limit(30);
+  if (error) throw new Error(error.message);
+  return data.map((r) => ({ ...asBook(r), review_note: r.review_note }));
+}
+export async function setReview(id, status, note = '') {
+  const { error } = await sb.from('shared_books').update({ status, review_note: note || null, reviewed_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+export async function deleteShare(id) {
+  const { error } = await sb.from('shared_books').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+// ---------- AI helper (book-ai function on Supabase) ----------
+let aiP;
+export function aiStatus() {
+  if (!accountsOn()) return Promise.resolve(false);
+  aiP ||= fetch(CONFIG.supabaseUrl + '/functions/v1/book-ai', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseAnonKey }, body: '{"action":"status"}' })
+    .then((r) => r.json()).then((j) => Boolean(j.configured)).catch(() => false);
+  return aiP;
+}
+export async function ai(body) {
+  await initAccounts();
+  const { data } = sb ? await sb.auth.getSession() : { data: {} };
+  if (!data || !data.session) { const e = new Error('Please sign in to use this.'); e.code = 'auth'; throw e; }
+  const r = await fetch(CONFIG.supabaseUrl + '/functions/v1/book-ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseAnonKey, Authorization: 'Bearer ' + data.session.access_token },
+    body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || 'Something went wrong.'); e.code = j.code; throw e; }
+  return j;
+}
+// Built-in "About this book" cards, written by hand.
+let briefsP;
+export function briefs() { briefsP ||= fetch('data/briefs.json').then((r) => r.json()).catch(() => ({})); return briefsP; }
 export const mins = (words) => {
   const m = Math.max(1, Math.round(words / 230));
   return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60 ? (m % 60) + ' min' : '');
