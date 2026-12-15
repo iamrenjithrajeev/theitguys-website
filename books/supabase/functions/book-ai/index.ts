@@ -6,7 +6,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 //  - simplify: rewrite paragraphs in easier modern English, keeping the author's voice.
 //              With lang ('ml', 'hi', 'en') it translates instead, keeping the same voice.
 //              Works for guests too (smaller daily allowance, counted per network).
-//              Results are cached for everyone, except for private PDFs.
+//              Results are saved, so a page is only translated once. A saved page can only be
+//              found by sending the exact same paragraph, so private PDFs stay private.
 //  - brief:    admins only. Write the "About this book" card for a shared book.
 // Built to stay on Gemini's FREE tier: no billing account is needed.
 const MODEL = Deno.env.get("BOOK_AI_MODEL") || "gemini-flash-lite-latest";
@@ -106,7 +107,7 @@ Deno.serve(async (req) => {
     const tag = lang ? "tr-" + lang + "-v1" : "simple-v1";
     const keys = await Promise.all(texts.map((t) => sha(tag + "|" + t)));
     const out: (string | null)[] = texts.map(() => null);
-    if (!body.private) {
+    {
       const { data: hits } = await admin.from("simple_cache").select("key,text").in("key", keys);
       for (const h of hits || []) keys.forEach((k, i) => { if (k === h.key) out[i] = h.text; });
     }
@@ -122,7 +123,7 @@ Deno.serve(async (req) => {
       if (r.error || !Array.isArray(r.data) || r.data.length !== missing.length) return json({ error: r.error === "busy" ? "The free AI is busy. Try again in a minute." : "Could not do this right now.", code: r.error || "failed" }, 502);
       const rows: { key: string; text: string }[] = [];
       missing.forEach((i, n) => { out[i] = String(r.data[n]).trim().slice(0, 12000); rows.push({ key: keys[i], text: out[i]! }); });
-      if (!body.private) await admin.from("simple_cache").upsert(rows);
+      await admin.from("simple_cache").upsert(rows);
     }
     return json({ texts: out });
   }

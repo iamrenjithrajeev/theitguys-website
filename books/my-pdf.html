@@ -295,7 +295,7 @@ $('marks').addEventListener('click', (e) => {
 });
 
 // ---------- listening ----------
-// Easier English for your own PDF: the text is sent only to be rewritten and is never stored on the server.
+// Read in… for your own PDF: only the paragraphs you choose are sent. The translation is saved so the same page is never paid for twice; it can only be found again by someone with the very same text.
 const easyBtn = $('easyBtn');
 const easy = createEasy({ paras: () => paras, key: () => 'pdf:' + bookId + ':' + pageIdx, book: () => bookName, privateText: true, startAt: () => speaker.index || 0,
   onChange: async (mode) => {
