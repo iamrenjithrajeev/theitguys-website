@@ -82,7 +82,7 @@ const useAssets = () => useMemo(() => ({
 }), []);
 
 // ---------- parts ----------
-const Prop = ({A, dir, angle, blur, xray}) => {
+const Prop = ({A, dir, angle, blur, xray, hi = 0, hiColor = ACCENT}) => {
   const bladeMat = <meshPhysicalMaterial color="#1a1d22" roughness={0.35} metalness={0.1} clearcoat={0.6} side={THREE.DoubleSide} transparent opacity={xray ? 0.35 : 1 - blur * 0.85} />;
   const ghosts = blur > 0.05 ? [0.12, 0.24, 0.36, 0.48] : [];
   return <group scale={[1, 1, dir]}>
@@ -102,7 +102,7 @@ const Prop = ({A, dir, angle, blur, xray}) => {
     </mesh>}
     {blur > 0.05 && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
       <ringGeometry args={[0.9, 0.97, 64]} />
-      <meshBasicMaterial color={ACCENT} transparent opacity={blur * 0.12} depthWrite={false} side={THREE.DoubleSide} />
+      <meshBasicMaterial color={hi > 0.05 ? hiColor : ACCENT} transparent opacity={blur * 0.12 + hi * 0.75} depthWrite={false} side={THREE.DoubleSide} toneMapped={hi < 0.05} />
     </mesh>}
     {/* spinner cap */}
     <mesh position={[0, 0.05, 0]}><sphereGeometry args={[0.085, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#8d939c" metalness={0.8} roughness={0.45} /></mesh>
@@ -161,16 +161,16 @@ const gradTex = (() => { let t; return () => {
   gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.12, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 4, 256); t = new THREE.CanvasTexture(c); return t; }; })();
 // Downwash: a soft column of pushed air under each prop + pressure rings sliding down
-const Airflow = ({t, speeds}) => <group>
+const Airflow = ({t, speeds, blocked = false}) => <group>
   {MOTORS.map((m, mi) => {
     const sp = speeds[mi];
     if (sp < 0.08) return null;
     return <group key={mi} position={[m.x, 0.1, m.z]}>
-      {[0, 1].map((i) => {
+      {(blocked ? [0, 1, 2] : [0, 1]).map((i) => {
         const ph = (t * (0.9 + sp) + i / 2 + mi * 0.13) % 1;
-        return <mesh key={i} position={[0, -0.15 - ph * 2.6, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.95 + ph * 0.4, 0.006, 6, 64]} />
-          <meshBasicMaterial color="#9feaff" transparent opacity={Math.sin(ph * Math.PI) * 0.2 * sp} depthWrite={false} blending={THREE.AdditiveBlending} />
+        return <mesh key={i} position={[0, blocked ? 0.18 - ph * 0.1 : -0.15 - ph * 2.6, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[blocked ? 0.6 + ph * 0.9 : 0.95 + ph * 0.4, blocked ? 0.012 : 0.006, 6, 64]} />
+          <meshBasicMaterial color={blocked ? '#ff4d4d' : '#9feaff'} transparent opacity={Math.sin(ph * Math.PI) * (blocked ? 0.6 : 0.2) * sp} depthWrite={false} blending={THREE.AdditiveBlending} />
         </mesh>;
       })}
     </group>;
@@ -199,9 +199,15 @@ export type Pose = {
   gyroGlow?: number;
   lights?: boolean;
   arcs?: boolean;
+  angles?: number[]; // explicit prop angles (integrated by the director)
+  dirs?: number[]; // override spin directions (for the 'all same way' demo)
+  hi?: number[]; // highlight ring per prop 0..1
+  hiColor?: string;
+  plate?: number; // 0..1 metal plate instead of X
+  blocked?: boolean;
 };
 
-export const Drone: React.FC<Pose> = ({t, speeds = [1, 1, 1, 1], pos = [0, 0, 0], rot = [0, 0, 0], xray = 0, airflow = false, gyroGlow = 0, lights = true, arcs = false}) => {
+export const Drone: React.FC<Pose> = ({t, speeds = [1, 1, 1, 1], pos = [0, 0, 0], rot = [0, 0, 0], xray = 0, airflow = false, gyroGlow = 0, lights = true, arcs = false, angles, dirs, hi = [0, 0, 0, 0], hiColor = ACCENT, plate = 0, blocked = false}) => {
   const A = useAssets();
   const X = xray > 0.5;
   return <group position={pos} rotation={[rot[0], rot[1], rot[2], 'YXZ']}>
@@ -213,9 +219,9 @@ export const Drone: React.FC<Pose> = ({t, speeds = [1, 1, 1, 1], pos = [0, 0, 0]
     {!X && <mesh geometry={A.shell} position={[0, 0.17, 0.02]}><meshPhysicalMaterial map={A.carbon} roughness={0.3} metalness={0.3} clearcoat={1} /></mesh>}
     {!X && [-0.3, -0.15, 0, 0.15, 0.3].map((z) => <mesh key={z} position={[0, 0.275, z + 0.1]}><boxGeometry args={[0.6, 0.012, 0.035]} /><meshStandardMaterial color="#0a0b0d" roughness={0.8} /></mesh>)}
     {!X && [-1, 1].map((sx) => <group key={sx}>{[0, 1, 2, 3, 4].map((i) => <mesh key={i} position={[sx * 0.578, 0.02, -0.3 + i * 0.12]}><boxGeometry args={[0.012, 0.12, 0.06]} /><meshStandardMaterial color="#07080a" roughness={0.9} /></mesh>)}</group>)}
-    {!X && <mesh position={[0, 0.0, 0.79]}><boxGeometry args={[0.5, 0.022, 0.01]} /><meshStandardMaterial color="#ff2a2a" emissive="#ff2a2a" emissiveIntensity={1.2} /></mesh>}
+    {!X && lights && <mesh position={[0, 0.0, 0.79]}><boxGeometry args={[0.5, 0.022, 0.01]} /><meshStandardMaterial color="#ff2a2a" emissive="#ff2a2a" emissiveIntensity={1.2} /></mesh>}
     {/* brand stripe + front camera */}
-    {!X && <mesh position={[0, 0.02, -0.785]}><boxGeometry args={[0.7, 0.03, 0.01]} /><meshStandardMaterial color={ACCENT} emissive={ACCENT} emissiveIntensity={1.2} /></mesh>}
+    {!X && lights && <mesh position={[0, 0.02, -0.785]}><boxGeometry args={[0.7, 0.03, 0.01]} /><meshStandardMaterial color={ACCENT} emissive={ACCENT} emissiveIntensity={1.2} /></mesh>}
     <group position={[0, -0.12, -0.86]}>
       <mesh><sphereGeometry args={[0.13, 32, 32]} /><meshPhysicalMaterial color="#101215" metalness={0.6} roughness={0.15} clearcoat={1} transparent={X} opacity={X ? 0.25 : 1} /></mesh>
       <mesh position={[0, 0, -0.1]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.06, 0.06, 0.04, 32]} /><meshPhysicalMaterial color="#0a1a2a" metalness={1} roughness={0.05} clearcoat={1} emissive="#123a66" emissiveIntensity={0.4} /></mesh>
@@ -223,19 +229,24 @@ export const Drone: React.FC<Pose> = ({t, speeds = [1, 1, 1, 1], pos = [0, 0, 0]
     {X && <Internals t={t} gyroGlow={gyroGlow} />}
     {MOTORS.map((m, i) => {
       const sp = speeds[i];
-      const angle = m.dir * -t * (2 + sp * 60);
+      const d = dirs ? dirs[i] : m.dir;
+      const angle = angles ? angles[i] * d : d * -t * (2 + sp * 60);
       return <group key={i}>
         <Arm A={A} m={m} xray={X} />
         <group position={[m.x, 0.12, m.z]}>
           <Motor xray={X} power={sp} />
-          {arcs && <group position={[0, 0.12, 0]}><SpinArc dir={m.dir} t={t} /></group>}
-          <group position={[0, 0.1, 0]}><Prop A={A} dir={m.dir} angle={angle} blur={Math.min(1, sp * 1.3)} xray={X} /></group>
+          {arcs && <group position={[0, 0.12, 0]}><SpinArc dir={d} t={t} /></group>}
+          <group position={[0, 0.1, 0]}><Prop A={A} dir={d} angle={angle} blur={Math.min(1, sp * 1.3)} xray={X} hi={hi[i]} hiColor={hiColor} /></group>
           {/* arm LEDs: white front, red back */}
           {lights && <mesh position={[0, -0.2, 0]}><sphereGeometry args={[0.035, 16, 16]} /><meshStandardMaterial color={m.z < 0 ? '#ffffff' : '#ff2a2a'} emissive={m.z < 0 ? '#ffffff' : '#ff2a2a'} emissiveIntensity={1.4} /></mesh>}
         </group>
       </group>;
     })}
-    {airflow && <Airflow t={t} speeds={speeds} />}
+    {airflow && <Airflow t={t} speeds={speeds} blocked={blocked} />}
+    {plate > 0.01 && <group scale={[plate, 1, plate]}>
+      <mesh position={[0, 0.05, 0]} castShadow><boxGeometry args={[3.5, 0.06, 3.5]} /><meshPhysicalMaterial color="#9aa1ab" metalness={1} roughness={0.32} clearcoat={0.4} /></mesh>
+      {[-1, 1].map((a) => [-1, 1].map((b) => <mesh key={`${a}${b}`} position={[a * 1.4, 0.085, b * 1.4]}><cylinderGeometry args={[0.05, 0.05, 0.02, 16]} /><meshStandardMaterial color="#5c636d" metalness={1} roughness={0.3} /></mesh>))}
+    </group>}
   </group>;
 };
 
@@ -326,4 +337,19 @@ export const duskBg = (glow = '#0f3a4a') => () => {
   }
   g.globalAlpha = 1; g.filter = 'none';
   return c;
+};
+
+// 3D arrow from a point along a direction
+export const Arrow3D: React.FC<{from: [number, number, number]; dir: [number, number, number]; len: number; color?: string; w?: number}> = ({from, dir, len, color = ACCENT, w = 0.05}) => {
+  const q = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir).normalize()), [dir[0], dir[1], dir[2]]);
+  if (len < 0.05) return null;
+  return <group position={from} quaternion={q}>
+    <mesh position={[0, len / 2 - 0.12, 0]}><cylinderGeometry args={[w, w, Math.max(0.01, len - 0.24), 16]} /><meshBasicMaterial color={color} toneMapped={false} /></mesh>
+    <mesh position={[0, len - 0.12, 0]}><coneGeometry args={[w * 2.6, 0.28, 24]} /><meshBasicMaterial color={color} toneMapped={false} /></mesh>
+  </group>;
+};
+// world position of a point given in drone-local space
+export const worldPoint = (p: [number, number, number], pos: [number, number, number], rot: [number, number, number]) => {
+  const v = new THREE.Vector3(...p).applyEuler(new THREE.Euler(rot[0], rot[1], rot[2], 'YXZ'));
+  return [v.x + pos[0], v.y + pos[1], v.z + pos[2]] as [number, number, number];
 };
