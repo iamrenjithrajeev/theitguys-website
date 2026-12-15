@@ -2,7 +2,7 @@
 // Malayalam, Hindi or English, keeping the author's voice, names and meaning.
 // Text goes to the book-ai function in small batches, starting where the reader is.
 // Results are kept on this device, so a chapter is only done once per mode.
-import { ai, toast, openSignIn } from './app.js?v=312962';
+import { ai, toast, openSignIn } from './app.js?v=313415';
 
 const KEY = 'itg_easy_v1:';
 const MAX = 3000, BATCH = 8, TOTAL = 8000;
@@ -44,7 +44,7 @@ export function createEasy({ paras, key, book, privateText = false, startAt = ()
         batch.forEach((p) => p.classList.remove('easing'));
         set('');
         const why = (e.message || '') + ' ' + (e.code || '');
-        if (e.code === 'auth') { toast('Sign in (free) to use this.'); openSignIn('up'); }
+        if (e.code === 'auth' || e.code === 'guest_limit') { toast(e.code === 'auth' ? 'Sign in (free) to use this.' : e.message); openSignIn('up'); }
         else if (/configur/i.test(why)) toast('This is not switched on yet. Please try later.');
         else if (/limit/i.test(why)) toast('You have used today’s allowance. It resets tomorrow.');
         else toast('That did not work: ' + e.message);

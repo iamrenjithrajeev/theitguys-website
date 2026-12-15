@@ -1,7 +1,9 @@
 // Shared code for The IT Guys Books: saved progress, bookmarks, settings and optional accounts.
 // Everything is saved in the browser first. If config.js has Supabase details, signed-in
 // readers also get their progress and bookmarks synced across devices.
-import { CONFIG } from './config.js?v=312962';
+import { CONFIG } from './config.js?v=313415';
+// Changes with every release (the build bumps the ?v= numbers), so data is never stale.
+const ASSET_V = new URL(import.meta.url).searchParams.get('v') || '0';
 
 const KEY = 'itg_books_v1';
 const blank = () => ({ progress: {}, bookmarks: [], removed: [], done: {}, days: [], prefsT: 0, prefs: { rate: 1, voice: '', theme: 'auto', size: 20, dict: true } });
@@ -118,13 +120,13 @@ export function recommend(books, n = 4) {
 // ---------- catalog ----------
 let catalogP;
 export function catalog() {
-  catalogP ||= fetch('data/catalog.json').then((r) => r.json());
+  catalogP ||= fetch('data/catalog.json?v=' + ASSET_V, { cache: 'no-cache' }).then((r) => r.json());
   return catalogP;
 }
 const bookCache = {};
 export function book(slug) {
   if (slug.startsWith('c-')) return (bookCache[slug] ||= sharedBook(slug.slice(2)));
-  bookCache[slug] ||= fetch('data/' + encodeURIComponent(slug) + '.json').then((r) => {
+  bookCache[slug] ||= fetch('data/' + encodeURIComponent(slug) + '.json?v=' + ASSET_V).then((r) => {
     if (!r.ok) throw new Error('Book not found');
     return r.json();
   });
@@ -207,10 +209,11 @@ export function aiStatus() {
 export async function ai(body) {
   await initAccounts();
   const { data } = sb ? await sb.auth.getSession() : { data: {} };
-  if (!data || !data.session) { const e = new Error('Please sign in to use this.'); e.code = 'auth'; throw e; }
+  // Guests can use it too (a smaller daily allowance); signed-in readers get more.
+  const tok = data && data.session ? data.session.access_token : CONFIG.supabaseAnonKey;
   const r = await fetch(CONFIG.supabaseUrl + '/functions/v1/book-ai', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseAnonKey, Authorization: 'Bearer ' + data.session.access_token },
+    headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseAnonKey, Authorization: 'Bearer ' + tok },
     body: JSON.stringify(body)
   });
   const j = await r.json().catch(() => ({}));
@@ -219,7 +222,7 @@ export async function ai(body) {
 }
 // Built-in "About this book" cards, written by hand.
 let briefsP;
-export function briefs() { briefsP ||= fetch('data/briefs.json').then((r) => r.json()).catch(() => ({})); return briefsP; }
+export function briefs() { briefsP ||= fetch('data/briefs.json?v=' + ASSET_V).then((r) => r.json()).catch(() => ({})); return briefsP; }
 export const mins = (words) => {
   const m = Math.max(1, Math.round(words / 230));
   return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60 ? (m % 60) + ' min' : '');

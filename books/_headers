@@ -3,7 +3,11 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 /data/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=3600
+/data/catalog.json
+  Cache-Control: no-cache
+/data/briefs.json
+  Cache-Control: no-cache
 /*.js
   Cache-Control: no-cache
 /*.css
