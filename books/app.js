@@ -1,7 +1,7 @@
 // Shared code for The IT Guys Books: saved progress, bookmarks, settings and optional accounts.
 // Everything is saved in the browser first. If config.js has Supabase details, signed-in
 // readers also get their progress and bookmarks synced across devices.
-import { CONFIG } from './config.js?v=291366';
+import { CONFIG } from './config.js?v=311491';
 
 const KEY = 'itg_books_v1';
 const blank = () => ({ progress: {}, bookmarks: [], removed: [], done: {}, days: [], prefsT: 0, prefs: { rate: 1, voice: '', theme: 'auto', size: 20, dict: true } });
@@ -454,6 +454,7 @@ function friendly(err) {
 // ---------- shared visuals ----------
 const SLUGS = ['meditations', 'art-of-war', 'the-prince', 'sherlock-holmes', 'study-in-scarlet', 'franklin', 'epictetus', 'seneca', 'walden', 'emerson-essays'];
 export function cover(b) {
+  if (b.img) return `<div class="cv cv-img" aria-hidden="true"><img src="${b.img}" alt="" loading="lazy" decoding="async" width="350" height="525"></div>`;
   const n = SLUGS.indexOf(b.slug);
   const i = (n < 0 ? b.title.length : n) % 6;
   return `<div class="cv p${i}" style="--c:${b.color}" aria-hidden="true"><span class="ca">${esc(b.author)}</span><span class="ct"${b.lang ? ` lang="${b.lang}"` : ""}>${esc(b.title)}</span><span class="rule"></span><span class="cy">${esc(b.year)}</span></div>`;

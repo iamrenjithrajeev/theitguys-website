@@ -1,7 +1,7 @@
 // Narrator (woman / man) and background sound controls shared by both readers.
-import { getPref, setPref, esc, toast } from './app.js?v=291366';
-import { voices, onVoices, pickVoice, voiceOptions, genderOf, voiceLabel, supported } from './tts.js?v=291366';
-import { SOUNDS, soundFor, play as playSound, stop as stopSound, setLevel, playing as soundPlaying } from './ambience.js?v=291366';
+import { getPref, setPref, esc, toast } from './app.js?v=311491';
+import { voices, onVoices, pickVoice, voiceOptions, genderOf, voiceLabel, supported } from './tts.js?v=311491';
+import { SOUNDS, soundFor, play as playSound, stop as stopSound, setLevel, playing as soundPlaying } from './ambience.js?v=311491';
 
 const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 

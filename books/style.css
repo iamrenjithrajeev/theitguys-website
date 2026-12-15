@@ -411,3 +411,24 @@ article[lang="ml"] .dropcap::first-letter,article[lang="hi"] .dropcap::first-let
 .learn-c{display:block;text-decoration:none;color:inherit;transition:transform .15s}.learn-c:hover{transform:translateY(-2px)}
 .learn-c h3{margin:8px 0 6px;font-size:1rem}.learn-c p{margin:0 0 10px;font-size:.9rem;color:var(--dim)}.learn-c small{color:var(--accent)}
 .easy-on p.easy.dropcap::first-letter{float:none;font-size:inherit;margin:0;line-height:inherit;color:inherit;font-family:inherit}
+.cv.cv-img{padding:0;background:#222}
+.cv.cv-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.cv.cv-img::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.25),rgba(255,255,255,.08) 3%,transparent 6%);pointer-events:none}
+/* landing picker */
+a.fan{display:block;cursor:pointer;text-decoration:none;color:inherit}
+@media (min-width:561px){a.fan:hover{--s:1.12}}
+.fan-cta{position:absolute;left:50%;bottom:-40px;transform:translateX(-50%);font-weight:600;font-size:.92rem;color:var(--accent);white-space:nowrap}
+.picker{margin:8px 0 34px;padding:26px;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:var(--shadow);animation:popin .2s}
+.pk-step+.pk-step{margin-top:22px}
+.picker h2{font-size:1.15rem;margin:0 0 12px}
+.pk-mode,.pk-moods{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.pk-mode{grid-template-columns:repeat(2,minmax(0,260px))}
+.picker button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--text);cursor:pointer;text-align:left;font:inherit;transition:border-color .15s,transform .15s}
+.picker button:hover{border-color:var(--accent);transform:translateY(-1px)}
+.picker button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent2)}
+.picker small{color:var(--dim);font-size:.82rem}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline}
+.play.pulse{animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
+@media (max-width:640px){.pk-mode{grid-template-columns:1fr 1fr}.picker{padding:18px}}
+@media (max-width:560px){.fan{height:250px;margin-top:-20px;margin-bottom:40px}.wave{font-size:.78rem;padding:8px 14px 8px 8px}}

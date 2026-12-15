@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Malayalam:wght@500;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=291366">
+<link rel="stylesheet" href="style.css?v=311491">
 <script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(p.size)document.documentElement.style.setProperty('--read-size',p.size+'px')}catch(e){}</script>
 </head>
 <body>
@@ -31,12 +31,18 @@
       <h1>Great books.<br>Read them, or <i>let them read to you.</i></h1>
       <p class="lede">A hand-picked library of books worth your time. Jump to any chapter, press play to listen like a podcast, and come back to exactly where you stopped.</p>
       <div class="ctas">
-        <a class="btn accent" id="startBtn" href="#library"><span id="playIc"></span> Start listening</a>
-        <a class="btn ghost" href="#paths">Just the best chapters</a>
+        <button class="btn accent" id="startBtn" aria-expanded="false" aria-controls="picker"><span id="playIc"></span> Start reading</button>
+        <a class="btn ghost" href="#library">Browse the library</a>
       </div>
       <div class="stats" id="stats"></div>
     </div>
-    <div class="fan" id="fan" aria-hidden="true"></div>
+    <a class="fan" id="fan" href="#library" aria-label="See all books in the library"></a>
+  </section>
+
+  <section class="picker" id="picker" hidden>
+    <div class="pk-step"><h2>How would you like it?</h2>
+      <div class="pk-mode" id="pkMode"><button data-m="read" aria-pressed="true"><b>Read</b><small>Turn the pages yourself</small></button><button data-m="listen" aria-pressed="false"><b>Listen</b><small>Read aloud, like a podcast</small></button></div></div>
+    <div class="pk-step"><h2>What are you in the mood for?</h2><div class="pk-moods" id="pkMoods"></div></div>
   </section>
 
   <div class="searchbar">
@@ -97,7 +103,7 @@
 <footer><div class="wrap"><span>A free reading project by <a href="https://theitguys.online">The IT Guys</a>.</span><span><a href="account.html">My reading</a> · <a href="learn.html">Learn for free</a> · <a href="share.html">Share a book</a> · <a href="legal.html">Copyright &amp; sources</a> · <a href="my-pdf.html">Listen to your own PDF</a></span></div></footer>
 
 <script type="module">
-import { catalog, getState, mountAccount, onChange, mins, esc, book, cover, ICON, brandHTML, stickyHeader, recommend, initAccounts, accountsOn, openSignIn, communityBooks } from './app.js?v=291366';
+import { catalog, getState, setPref, mountAccount, onChange, mins, esc, book, cover, ICON, brandHTML, stickyHeader, recommend, initAccounts, accountsOn, openSignIn, communityBooks } from './app.js?v=311491';
 
 document.getElementById('brand').innerHTML = brandHTML();
 document.getElementById('playIc').outerHTML = ICON.headphones;
@@ -108,15 +114,48 @@ mountAccount(document.getElementById('acct'));
 const [books, paths] = await Promise.all([catalog(), fetch('data/paths.json').then((r) => r.json())]);
 const bySlug = Object.fromEntries(books.map((b) => [b.slug, b]));
 const link = (slug, c, p) => 'read.html?b=' + slug + '&c=' + c + (p ? '&p=' + p : '');
-const resume = (b) => { const pr = getState().progress[b.slug]; return link(b.slug, pr ? pr.c : 0, pr ? pr.p : 0); };
+const resume = (b) => { const pr = getState().progress[b.slug]; return link(b.slug, pr ? pr.c : 0, pr ? pr.p : 0) + (readMode === 'listen' ? '&listen=1' : ''); };
 
 // Hero
 const totalWords = books.reduce((n, b) => n + b.words, 0);
 document.getElementById('stats').innerHTML = `<span><b>${books.length}</b>books</span><span><b>${books.reduce((n, b) => n + b.chapters.length, 0)}</b>chapters</span><span><b>${Math.round(totalWords / 150 / 60)}h</b>of listening</span>`;
-const fanBooks = ['sherlock-holmes', 'meditations', 'art-of-war', 'the-prince'].map((s) => bySlug[s]).filter(Boolean);
+const fanBooks = ['pride-and-prejudice', 'hound-of-the-baskervilles', 'meditations', 'great-gatsby'].map((s) => bySlug[s]).filter(Boolean);
 document.getElementById('fan').innerHTML = fanBooks.map((b) => `<div class="bk">${cover(b)}</div>`).join('') +
-  `<div class="wave"><span class="pbtn">${ICON.play}</span><span class="bars">${'<i></i>'.repeat(14)}</span><span>Now reading · <b>Meditations</b></span></div>`;
-document.getElementById('startBtn').href = link('meditations', 0);
+  `<div class="wave"><span class="pbtn">${ICON.play}</span><span class="bars">${'<i></i>'.repeat(14)}</span><span>Now reading · <b>Meditations</b></span></div><span class="fan-cta">See all ${books.length} books →</span>`;
+// "Start reading": ask how and what, then show the matching books.
+const MOODS = [
+  ['A gripping story', (b) => b.tags.some((t) => ['novel', 'adventure', 'thriller', 'pirates'].includes(t))],
+  ['Mystery & detectives', (b) => b.tags.some((t) => ['detective', 'mystery', 'deduction'].includes(t))],
+  ['Wisdom for daily life', (b) => b.tags.some((t) => ['stoicism', 'wisdom', 'mindset', 'calm', 'self-reliance', 'habits'].includes(t))],
+  ['Love & romance', (b) => b.tags.some((t) => ['romance', 'love'].includes(t))],
+  ['Spooky & strange', (b) => b.tags.some((t) => ['horror', 'science fiction', 'fantasy'].includes(t))],
+  ['Power & strategy', (b) => b.tags.some((t) => ['strategy', 'power', 'leadership'].includes(t))],
+  ['Short reads, under 2 hours', (b) => b.words < 18000],
+  ['Kerala legends & classics', (b) => b.lang === 'ml'],
+  ['हिन्दी कहानियाँ', (b) => b.lang === 'hi'],
+  ['Surprise me', null],
+];
+let readMode = getState().prefs.mode || 'read', moodF = null;
+const picker = document.getElementById('picker'), startBtn = document.getElementById('startBtn');
+const markMode = () => document.querySelectorAll('#pkMode button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.m === readMode)));
+markMode();
+startBtn.onclick = () => { picker.hidden = !picker.hidden; startBtn.setAttribute('aria-expanded', String(!picker.hidden)); if (!picker.hidden) picker.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+document.getElementById('pkMode').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; readMode = b.dataset.m; setPref('mode', readMode); markMode(); };
+document.getElementById('pkMoods').innerHTML = MOODS.map(([l, f], i) => {
+  const n = f ? books.filter(f).length : books.length;
+  return n ? `<button data-i="${i}"><b>${esc(l)}</b><small>${f ? n + ' book' + (n > 1 ? 's' : '') : 'Pick one for me'}</small></button>` : '';
+}).join('');
+document.getElementById('pkMoods').onclick = (e) => {
+  const b = e.target.closest('[data-i]'); if (!b) return;
+  const [label, f] = MOODS[+b.dataset.i];
+  if (!f) { const r = books[Math.floor(Math.random() * books.length)]; location.href = link(r.slug, 0) + (readMode === 'listen' ? '&listen=1' : ''); return; }
+  moodF = f; langF = '';
+  document.querySelectorAll('#langs button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.l === '')));
+  renderGrid();
+  document.getElementById('libSub').innerHTML = `${esc(label)} · ${readMode === 'listen' ? 'tap a book to listen' : 'tap a book to start'} · <button class="linkbtn" id="clearMood">show all books</button>`;
+  document.getElementById('clearMood').onclick = () => { moodF = null; renderGrid(); document.getElementById('libSub').textContent = 'Every book is free, complete and yours to keep reading.'; };
+  document.getElementById('library').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
 
 // Features
 const feats = [
@@ -140,7 +179,7 @@ document.getElementById('langs').addEventListener('click', (e) => {
   renderGrid();
 });
 function renderGrid(list = books) {
-  list = list.filter((b) => !langF || (b.lang || 'en') === langF);
+  list = list.filter((b) => (!langF || (b.lang || 'en') === langF) && (!moodF || moodF(b)));
   document.getElementById('grid').innerHTML = list.map((b) => {
     const p = pct(b);
     return `<a class="book" href="${resume(b)}">${cover(b)}
