@@ -1,7 +1,7 @@
 // Narrator (woman / man) and background sound controls shared by both readers.
-import { getPref, setPref, esc, toast } from './app.js?v=311491';
-import { voices, onVoices, pickVoice, voiceOptions, genderOf, voiceLabel, supported } from './tts.js?v=311491';
-import { SOUNDS, soundFor, play as playSound, stop as stopSound, setLevel, playing as soundPlaying } from './ambience.js?v=311491';
+import { getPref, setPref, esc, toast } from './app.js?v=312962';
+import { voices, onVoices, pickVoice, voiceOptions, genderOf, voiceLabel, supported } from './tts.js?v=312962';
+import { SOUNDS, soundFor, play as playSound, stop as stopSound, setLevel, playing as soundPlaying } from './ambience.js?v=312962';
 
 const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 
@@ -23,12 +23,12 @@ export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelec
     if (own.length) return { v: own[0], pitch: 0.96 };
     const all = voiceOptions(list);
     const other = voiceOptions(list, g === 'male' ? 'female' : 'male')[0];
-    const v = all.find((x) => x !== other && genderOf(x) === '') || all[0] || list[0] || null;
+    const v = all.find((x) => x !== other && genderOf(x) === '') || all[0] || null;
     return { v, pitch: g === 'male' ? 0.8 : 1.05 };
   }
   function apply(announce) {
     const { v, pitch } = resolve();
-    if (v) speaker.setVoice(v, pitch);
+    speaker.setVoice(v, pitch);
     narrBtn.hidden = !supported;
     narrBtn.innerHTML = `<span class="nv-dot ${gender()}"></span><span>${label()}<span class="hide-sm"> voice</span></span>`;
     narrBtn.title = v ? 'Narrator: ' + v.name : 'Narrator';
@@ -140,4 +140,32 @@ export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelec
   };
   document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) close(); });
   return { startSound: start, soundPlaying, reapply: () => apply(false), voices: () => list };
+}
+
+// Shown when the device has no voice for the book's language (most often Malayalam).
+// Explains how to get a free voice on this kind of device, or offers to listen in English.
+export function noVoiceHelp(lang, { onEnglish } = {}) {
+  document.querySelector('.nv-help')?.remove();
+  const name = lang === 'hi' ? 'Hindi' : 'Malayalam', native = lang === 'hi' ? 'हिन्दी' : 'മലയാളം';
+  const ua = navigator.userAgent, android = /Android/i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (/Mac/.test(ua) && 'ontouchend' in document), edge = /Edg\//.test(ua);
+  const steps = android
+    ? `<ol><li>Open your phone’s <b>Settings</b> and search for <b>Text-to-speech</b>.</li><li>Set the engine to <b>Speech Services by Google</b>, then tap the ⚙ gear.</li><li>Tap <b>Install voice data</b> › <b>${name} (${native})</b> › download.</li><li>Come back and reload this page.</li></ol>`
+    : ios
+      ? (lang === 'hi' ? `<ol><li>Open <b>Settings › Accessibility › Spoken Content › Voices</b>.</li><li>Choose <b>Hindi</b> and download a voice.</li><li>Come back and reload this page.</li></ol>` : `<p>iPhones and iPads don’t have a Malayalam voice yet. You can listen in English instead, or open this page on an Android phone or a computer with Microsoft Edge.</p>`)
+      : edge
+        ? `<p>Edge has free ${name} voices, but they need the internet. Check you’re online and reload the page.</p>`
+        : `<p>Open this page in <b>Microsoft Edge</b>, which comes free with Windows and is available for Mac. It has natural ${name} voices built in (${lang === 'hi' ? 'Swara and Madhur' : 'Sobhana and Midhun'}). Your progress carries over when you’re signed in.</p>`;
+  const box = document.createElement('div');
+  box.className = 'nv-help';
+  box.innerHTML = `<div class="nv-card" role="dialog" aria-label="No ${name} voice">
+    <h3>No ${name} voice on this device</h3>
+    <p>Read-aloud uses the voices that come with your device, and this one has no ${name} voice, so it stays silent.</p>
+    ${steps}
+    <div class="nv-act">${onEnglish ? '<button class="btn" data-en>Listen in English instead</button>' : ''}<button class="btn ghost" data-x>Close</button></div>
+  </div>`;
+  document.body.appendChild(box);
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('[data-en]')) { box.remove(); onEnglish(); }
+    else if (e.target.closest('[data-x]') || e.target === box) box.remove();
+  });
 }

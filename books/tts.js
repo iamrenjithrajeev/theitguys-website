@@ -20,8 +20,8 @@ export function onVoices(fn) { if (supported) speechSynthesis.addEventListener('
 const ANDROID_F = /-x-(gba|gbc|gbg|sfg|iob|iog|tpc|tpf|ahp|cxx|ena|aua|auc|fis)/i;
 const ANDROID_M = /-x-(gbb|gbd|rjs|iol|iom|tpd|enc|end|aub|aud)/i;
 
-const FEMALE = /female|woman|samantha|victoria|karen|moira|tessa|fiona|serena|kate|susan|zira|aria|jenny|libby|sonia|maisie|natasha|emma|ava|allison|hazel|heera|veena|neerja|raveena|lekha|michelle|sara|catherine|joanna|amy|salli|kimberly|ivy|olivia|emily|clara|nicky|martha|isla|ana\b|ella|hollie|abbi|bella|elsie|siri.*(voice ?[24])|kalpana|swara|aditi|kajal|nora|zoe|ellie|joelle|grace/i;
-const MALE = /\bmale|\bman\b|daniel|alex\b|fred|tom\b|oliver|arthur|george|david|mark\b|guy\b|ryan|thomas|rishi|prabhat|aaron|gordon|lee\b|ravi|william|brian|matthew|james|christopher|eric|roger|steffan|andrew|brandon|christopher|jacob|noah|alfie|elliot|ethan|liam|madhur|hemant|reed|evan|nathan|siri.*(voice ?[13])/i;
+const FEMALE = /female|woman|samantha|victoria|karen|moira|tessa|fiona|serena|kate|susan|zira|aria|jenny|libby|sonia|maisie|natasha|emma|ava|allison|hazel|heera|veena|neerja|raveena|lekha|sobhana|michelle|sara|catherine|joanna|amy|salli|kimberly|ivy|olivia|emily|clara|nicky|martha|isla|ana\b|ella|hollie|abbi|bella|elsie|siri.*(voice ?[24])|kalpana|swara|aditi|kajal|nora|zoe|ellie|joelle|grace/i;
+const MALE = /\bmale|\bman\b|daniel|alex\b|fred|tom\b|oliver|arthur|george|david|mark\b|guy\b|ryan|thomas|rishi|prabhat|aaron|gordon|lee\b|ravi|william|brian|matthew|james|christopher|eric|roger|steffan|andrew|brandon|christopher|jacob|noah|alfie|elliot|ethan|liam|madhur|hemant|midhun|reed|evan|nathan|siri.*(voice ?[13])/i;
 const QUALITY = /natural|neural|online|premium|enhanced|siri|wavenet|studio/i;
 
 export const genderOf = (v) => {
@@ -45,6 +45,7 @@ export function voiceLabel(v, n) {
 let LANG = 'en';
 export function setLang(l) { LANG = (l || 'en').toLowerCase(); }
 export const getLang = () => LANG;
+const TAGS = { en: 'en-GB', ml: 'ml-IN', hi: 'hi-IN' };
 const fits = (v) => v.lang.toLowerCase().replace('_', '-').startsWith(LANG);
 export const hasVoiceFor = (list) => list.some(fits);
 function score(v) {
@@ -62,7 +63,7 @@ function score(v) {
 export function pickVoice(list, gender) {
   const en = list.filter(fits);
   const of = en.filter((v) => genderOf(v) === gender);
-  const pool = of.length ? of : en.length ? en : list;
+  const pool = of.length ? of : en.length ? en : LANG === 'en' ? list : [];
   return [...pool].sort((a, b) => score(b) - score(a))[0] || null;
 }
 export function bestVoice(list, wanted) {
@@ -96,9 +97,10 @@ function sentences(text) {
 
 // opts: { count(), text(i), onPara(i), onEnd(), onState(playing) }
 export function createSpeaker(opts) {
-  let index = 0, playing = false, token = 0, rate = 1, voice = null, current = null, timer = null, pitch = 0.96;
+  let silent = 0, index = 0, playing = false, token = 0, rate = 1, voice = null, current = null, timer = null, pitch = 0.96;
   const setPlaying = (v) => { playing = v; opts.onState && opts.onState(v); };
   const PARA_PAUSE = 700;
+  function noVoice() { token++; clearTimeout(timer); speechSynthesis.cancel(); silent = 0; setPlaying(false); opts.onNoVoice && opts.onNoVoice(LANG); }
 
   function speakPara(i) {
     const my = ++token;
@@ -117,9 +119,21 @@ export function createSpeaker(opts) {
       u.rate = rate * 0.94;   // a little slower than the device default
       u.pitch = pitch;        // a little softer (lower still for a man's voice made from a woman's)
       u.volume = 1;
-      if (voice) { u.voice = voice; u.lang = voice.lang; }
-      u.onend = () => { timer = setTimeout(next, part.pause / Math.max(rate, 0.75)); };
-      u.onerror = (e) => { if (e.error !== 'interrupted' && e.error !== 'canceled') next(); };
+      // Never let an English voice read Malayalam or Hindi: it just stays silent. With no
+      // matching voice we pass the language alone, so the device can use its own engine.
+      if (voice && fits(voice)) { u.voice = voice; u.lang = voice.lang; } else u.lang = TAGS[LANG] || LANG;
+      let began = 0;
+      u.onstart = () => { began = Date.now(); };
+      u.onend = () => {
+        // Ended at once without a sound: the device has no voice for this language.
+        if (LANG !== 'en' && part.t.length > 12 && (!began || Date.now() - began < 120)) { if (++silent >= 2) return noVoice(); }
+        else silent = 0;
+        timer = setTimeout(next, part.pause / Math.max(rate, 0.75));
+      };
+      u.onerror = (e) => {
+        if (/language-unavailable|voice-unavailable|synthesis-unavailable/.test(e.error)) return noVoice();
+        if (e.error !== 'interrupted' && e.error !== 'canceled') next();
+      };
       current = u; // keep a reference so the browser does not drop the event handlers
       speechSynthesis.speak(u);
     };
@@ -135,7 +149,7 @@ export function createSpeaker(opts) {
     toggle(from) { playing ? this.pause() : this.play(from ?? index); },
     jump(i) { index = Math.max(0, Math.min(i, opts.count() - 1)); if (playing) speakPara(index); else opts.onPara && opts.onPara(index); },
     setRate(r) { rate = r; if (playing) speakPara(index); },
-    setVoice(v, p = 0.96) { voice = v; pitch = p; if (playing) speakPara(index); },
+    setVoice(v, p = 0.96) { voice = v; silent = 0; pitch = p; if (playing) speakPara(index); },
     stop() { token++; clearTimeout(timer); speechSynthesis.cancel(); playing = false; }
   };
 }
