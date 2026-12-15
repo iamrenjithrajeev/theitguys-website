@@ -50,6 +50,7 @@ def clean(s):
     return re.sub(r'\n{2,}', '\n', s).strip()
 
 def blocks_from(h):
+    h = re.sub(r'<style[^>]*>.*?</style>', '', h, flags=re.S)
     h = DROP.sub('', h)
     h = re.sub(r'<table.*?</table>', '', h, flags=re.S)  # navigation boxes
     out = []
@@ -70,12 +71,21 @@ def subpages(lang, title, h):
             seen.add(href); out.append(urllib.parse.unquote(href[6:]).replace('_', ' '))
     return out
 
+DIGITS = str.maketrans('०१२३४५६७८९൦൧൨൩൪൫൬൭൮൯', '01234567890123456789')
+def num_key(t):
+    last = t.split('/')[-1].translate(DIGITS)
+    m = re.match(r'\D*(\d+)', last)
+    return (0, int(m.group(1)), last) if m else (1, 0, last)
+
 def words(bl): return sum(len((b if isinstance(b, str) else b['h']).split()) for b in bl)
 
 def build(b):
     lang, title = b['lang'], b['wiki']
     main = page_html(lang, title)
     subs = b.get('pages') or subpages(lang, title, main)
+    if len(subs) < 3:  # chapters only linked one to the next: list them all instead
+        d = api(lang, action='query', list='allpages', apprefix=title + '/', aplimit=500)
+        subs = sorted((p['title'] for p in d['query']['allpages']), key=num_key)
     chapters = []
     if subs:
         for t in subs:
