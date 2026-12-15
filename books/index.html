@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Malayalam:wght@500;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=313415">
+<link rel="stylesheet" href="style.css?v=316527">
 <script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(p.size)document.documentElement.style.setProperty('--read-size',p.size+'px')}catch(e){}</script>
 </head>
 <body>
@@ -103,7 +103,7 @@
 <footer><div class="wrap"><span>A free reading project by <a href="https://theitguys.online">The IT Guys</a>.</span><span><a href="account.html">My reading</a> · <a href="learn.html">Learn for free</a> · <a href="share.html">Share a book</a> · <a href="legal.html">Copyright &amp; sources</a> · <a href="my-pdf.html">Listen to your own PDF</a></span></div></footer>
 
 <script type="module">
-import { catalog, getState, setPref, mountAccount, onChange, mins, esc, book, cover, ICON, brandHTML, stickyHeader, recommend, initAccounts, accountsOn, openSignIn, communityBooks } from './app.js?v=313415';
+import { catalog, getState, setPref, mountAccount, onChange, mins, esc, book, cover, ICON, brandHTML, stickyHeader, recommend, initAccounts, accountsOn, openSignIn, communityBooks } from './app.js?v=316527';
 
 document.getElementById('brand').innerHTML = brandHTML();
 document.getElementById('playIc').outerHTML = ICON.headphones;
@@ -131,7 +131,8 @@ const MOODS = [
   ['Spooky & strange', (b) => b.tags.some((t) => ['horror', 'science fiction', 'fantasy'].includes(t))],
   ['Power & strategy', (b) => b.tags.some((t) => ['strategy', 'power', 'leadership'].includes(t))],
   ['Short reads, under 2 hours', (b) => b.words < 18000],
-  ['Kerala legends & classics', (b) => b.lang === 'ml'],
+  ['Read by a real person 🎧', (b) => b.audio],
+  ['മലയാളം · Malayalam classics', (b) => b.lang === 'ml'],
   ['हिन्दी कहानियाँ', (b) => b.lang === 'hi'],
   ['Surprise me', null],
 ];
@@ -185,7 +186,7 @@ function renderGrid(list = books) {
     return `<a class="book" href="${resume(b)}">${cover(b)}
       <h3${b.lang ? ` lang="${b.lang}"` : ''}>${esc(b.title)}</h3>${b.title_en ? `<div class="by">${esc(b.title_en)}</div>` : ''}<div class="by">${esc(b.author_en || b.author)}</div>
       <div class="desc">${esc(b.about)}</div>
-      <div class="facts"><span>${b.chapters.length} chapters</span><span>${mins(b.words)}</span>${p ? `<span>${p}% read</span>` : ''}</div>
+      <div class="facts"><span>${b.chapters.length} chapters</span><span>${mins(b.words)}</span>${p ? `<span>${p}% read</span>` : ''}</div>${b.audio ? '<span class="ab-badge" title="Free audiobook read by a real person (LibriVox)">🎧 Real-voice audiobook</span>' : ''}
       ${p ? `<div class="bar"><i style="width:${p}%"></i></div>` : ''}</a>`;
   }).join('');
 }

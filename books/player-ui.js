@@ -1,11 +1,11 @@
 // Narrator (woman / man) and background sound controls shared by both readers.
-import { getPref, setPref, esc, toast } from './app.js?v=313415';
-import { voices, onVoices, pickVoice, voiceOptions, genderOf, voiceLabel, supported } from './tts.js?v=313415';
-import { SOUNDS, soundFor, play as playSound, stop as stopSound, setLevel, playing as soundPlaying } from './ambience.js?v=313415';
+import { getPref, setPref, esc, toast } from './app.js?v=316527';
+import { voices, onVoices, pickVoice, voiceOptions, genderOf, voiceLabel, supported } from './tts.js?v=316527';
+import { SOUNDS, soundFor, play as playSound, stop as stopSound, setLevel, playing as soundPlaying } from './ambience.js?v=316527';
 
 const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 
-export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelect }) {
+export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelect, human }) {
   let closeS = () => {};
   // ---------- narrator ----------
   // A small menu (the same on phones and computers): woman or man, every voice on the
@@ -29,9 +29,10 @@ export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelec
   function apply(announce) {
     const { v, pitch } = resolve();
     speaker.setVoice(v, pitch);
-    narrBtn.hidden = !supported;
-    narrBtn.innerHTML = `<span class="nv-dot ${gender()}"></span><span>${label()}<span class="hide-sm"> voice</span></span>`;
-    narrBtn.title = v ? 'Narrator: ' + v.name : 'Narrator';
+    narrBtn.hidden = !supported && !human;
+    const hu = human && human.on();
+    narrBtn.innerHTML = hu ? `<span class="nv-dot human"></span><span>Audiobook</span>` : `<span class="nv-dot ${gender()}"></span><span>${label()}<span class="hide-sm"> voice</span></span>`;
+    narrBtn.title = hu ? 'Narrator: ' + human.readers.join(', ') + ' (LibriVox)' : v ? 'Narrator: ' + v.name : 'Narrator';
     if (voiceSelect) {
       const opts = voiceOptions(list);
       (voiceSelect.closest('label') || voiceSelect).hidden = !opts.length;
@@ -59,7 +60,12 @@ export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelec
     const mine = voiceOptions(list, g), rest = voiceOptions(list).filter((v) => !mine.includes(v));
     const row = (v, n) => `<button role="menuitemradio" aria-checked="${cur.v === v}" data-v="${esc(v.name)}"><span>${esc(voiceLabel(v, n))}</span></button>`;
     const rates = [[0.9, 'Slower'], [1, 'Normal'], [1.15, 'Faster'], [1.3, 'Fast']];
-    nmenu.innerHTML = `<p class="sm-title">Narrator</p>
+    const hu = human && human.on();
+    const top = human ? `<p class="sm-title">Narrator</p>
+      <div class="seg nm-h"><button data-h="1" aria-pressed="${hu}"><span class="nv-dot human"></span> Audiobook</button><button data-h="0" aria-pressed="${!hu}">Device voice</button></div>
+      <p class="sm-note">${hu ? `A real person reading: ${esc(human.readers.slice(0, 3).join(', '))}, volunteers at <a href="${esc(human.page || 'https://librivox.org')}" target="_blank" rel="noopener">LibriVox</a>. Free and public domain. It follows the chapters but can’t highlight each line.` : 'The audiobook is read by a real person. The device voice can follow each paragraph and works offline.'}</p>` : '';
+    if (hu) { nmenu.innerHTML = top + `<p class="sm-sub">Speed: use the speed menu next to the play button.</p>`; return; }
+    nmenu.innerHTML = (top || '<p class="sm-title">Narrator</p>') + `
       <div class="seg nm-g"><button data-g="female" aria-pressed="${g === 'female'}"><span class="nv-dot female"></span> Woman</button><button data-g="male" aria-pressed="${g === 'male'}"><span class="nv-dot male"></span> Man</button></div>
       <p class="sm-sub">${mine.length ? 'Voices on this device' : 'Your device has no ' + (g === 'male' ? 'man' : 'woman') + '’s voice, so we deepen another one. Pick any voice below:'}</p>
       <div class="nm-list">${(mine.length ? mine : rest).map(row).join('')}${mine.length && rest.length ? `<details><summary>Other voices (${rest.length})</summary>${rest.map((v, n) => row(v, n + mine.length)).join('')}</details>` : ''}${list.length ? '' : '<p class="sm-note">Loading your device’s voices…</p>'}</div>
@@ -80,6 +86,8 @@ export async function setupPlayer({ speaker, slug, narrBtn, soundBtn, voiceSelec
     nmenu.style.bottom = (innerHeight - r.top + 12) + 'px';
     nmenu.addEventListener('click', (ev) => {
       ev.stopPropagation();
+      const h = ev.target.closest('[data-h]');
+      if (h) { human.set(h.dataset.h === '1'); apply(false); drawN(); return; }
       const g = ev.target.closest('[data-g]'), v = ev.target.closest('[data-v]'), rt = ev.target.closest('[data-r]');
       if (g) { setPref('gender', g.dataset.g); setPref('voice', ''); apply(true); const c = resolve(); sample(c.v, c.pitch); }
       if (v) { setPref('voice', v.dataset.v); apply(false); const c = resolve(); sample(c.v, c.pitch); }

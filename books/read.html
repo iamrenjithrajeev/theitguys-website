@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%2316181d'/><text x='9.5' y='23' font-size='19' font-family='Georgia' font-style='italic' fill='%23fbfaf7'>B</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
-<link rel="stylesheet" href="style.css?v=313415">
+<link rel="stylesheet" href="style.css?v=316527">
 <script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(p.size)document.documentElement.style.setProperty('--read-size',p.size+'px')}catch(e){}</script>
 </head>
 <body>
@@ -66,11 +66,12 @@
 </div></div>
 
 <script type="module">
-import { book, getState, setProgress, addBookmark, removeBookmark, setPref, getPref, onChange, mountAccount, mins, esc, cover, ICON, brandHTML, toast, keepAwake, briefs } from './app.js?v=313415';
-import { createEasy, mountMenu, SPEECH_LANG, MODES } from './easy.js?v=313415';
-import { wordAt, showCard, closeCard } from './dict.js?v=313415';
-import { supported, createSpeaker, setLang, hasVoiceFor } from './tts.js?v=313415';
-import { setupPlayer, noVoiceHelp } from './player-ui.js?v=313415';
+import { book, getState, setProgress, addBookmark, removeBookmark, setPref, getPref, onChange, mountAccount, mins, esc, cover, ICON, brandHTML, toast, keepAwake, briefs, ASSET_V } from './app.js?v=316527';
+import { createEasy, mountMenu, SPEECH_LANG, MODES } from './easy.js?v=316527';
+import { wordAt, showCard, closeCard } from './dict.js?v=316527';
+import { supported, createSpeaker, setLang, hasVoiceFor } from './tts.js?v=316527';
+import { setupPlayer, noVoiceHelp } from './player-ui.js?v=316527';
+import { loadAudiobook, createAudiobook, clock } from './audiobook.js?v=316527';
 
 mountAccount(document.getElementById('acct'));
 document.getElementById('brand').innerHTML = brandHTML();
@@ -140,15 +141,15 @@ art.addEventListener('click', (e) => {
 
 // ---------- listening ----------
 const playBtn = document.getElementById('play');
-const speaker = createSpeaker({
+const tts = createSpeaker({
   // No voice for this language on the device: explain how to get one, or listen in English.
-  onNoVoice: (l) => noVoiceHelp(l, { onEnglish: () => { easy.set(LANG === 'en' ? '' : 'en'); setTimeout(() => speaker.play(0), 400); } }),
+  onNoVoice: (l) => noVoiceHelp(l, { onEnglish: () => { easy.set(LANG === 'en' ? '' : 'en'); setTimeout(() => tts.play(0), 400); } }),
   count: () => paras.length,
   text: (i) => paras[i]?.textContent,
   onPara: (i) => {
     paras.forEach((p) => p.classList.remove('now'));
     const el = paras[i]; if (!el) return;
-    if (speaker.playing) {
+    if (tts.playing) {
       el.classList.add('now');
       const r = el.getBoundingClientRect();
       if (r.top < 70 || r.bottom > innerHeight - 110) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -158,21 +159,60 @@ const speaker = createSpeaker({
   },
   onEnd: () => {
     if (stopAtChapterEnd()) { timerStep = 0; timerBtn.classList.remove('timer-on'); toast('Sleep timer: stopped at the end of the chapter'); return; }
-    if (ci < B.chapters.length - 1) { openChapter(ci + 1, 0, true, true); speaker.play(0); }
+    if (ci < B.chapters.length - 1) { openChapter(ci + 1, 0, true, true); tts.play(0); }
   },
-  onState: (on) => {
-    playBtn.innerHTML = on ? ICON.pause : ICON.play;
-    playBtn.setAttribute('aria-label', on ? 'Pause' : 'Listen');
-    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
-    keepAwake(on); document.body.dataset.playing = on ? '1' : '';
-  }
+  onState: (on) => showPlaying(on)
 });
+function showPlaying(on) {
+  playBtn.innerHTML = on ? ICON.pause : ICON.play;
+  playBtn.setAttribute('aria-label', on ? 'Pause' : 'Listen');
+  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
+  keepAwake(on && !human); document.body.dataset.playing = on ? '1' : '';
+}
+
+// ---------- human narrator: a free LibriVox audiobook, when there is one ----------
+const abData = LANG === 'en' && !B.community ? await loadAudiobook(slug, ASSET_V) : null;
+const ab = abData && createAudiobook(abData, {
+  onState: (on) => { showPlaying(on); updateInfo(); },
+  onTime: () => updateInfo(),
+  onChapter: (c) => {
+    if (stopAtChapterEnd()) { ab.pause(); timerStep = 0; timerBtn.classList.remove('timer-on'); toast('Sleep timer: stopped at the end of the chapter'); return; }
+    if (c !== ci) openChapter(c, 0, true, true);
+  },
+  onError: () => toast('The audiobook could not be loaded. Check your internet connection.')
+});
+let human = Boolean(ab) && getPref('human') !== false;
+// One set of controls for both narrators.
+const speaker = {
+  get playing() { return human ? ab.playing : tts.playing; },
+  get index() { return tts.index; },
+  play(i) { if (human) { tts.stop(); ab.play(ci); } else tts.play(i); },
+  pause() { tts.pause(); if (ab) ab.pause(); },
+  stop() { tts.stop(); if (ab) ab.pause(); },
+  toggle(i) { this.playing ? this.pause() : this.play(i ?? tts.index); },
+  jump(i) { if (human && ab.playing) ab.skip(i > tts.index ? 30 : -15); else tts.jump(i); },
+  setRate(r) { tts.setRate(r); if (ab) ab.setRate(r); },
+};
+function setHuman(on) {
+  const was = speaker.playing;
+  speaker.stop(); human = Boolean(ab) && on; setPref('human', human);
+  document.getElementById('prev').title = human ? 'Back 15 seconds' : 'Previous paragraph';
+  document.getElementById('next').title = human ? 'Forward 30 seconds' : 'Next paragraph';
+  updateInfo(); if (was) speaker.play(tts.index);
+}
 function updateInfo() {
+  if (human && ab && (ab.playing || ab.part >= 0)) {
+    const pt = abData.parts[Math.max(0, ab.part)];
+    document.getElementById('pInfo').textContent = B.chapters[ci].title + ' · audiobook';
+    document.getElementById('pSub').textContent = `Read by ${pt.r || abData.readers[0] || 'a LibriVox volunteer'} · ${clock(ab.time)} / ${clock(ab.duration)}`;
+    document.getElementById('pbar').style.width = ab.duration ? (ab.time / ab.duration * 100) + '%%' : '0';
+    return;
+  }
   document.getElementById('pInfo').textContent = B.chapters[ci].title;
   document.getElementById('pSub').textContent = paras.length ? `Paragraph ${speaker.index + 1} of ${paras.length}` : '';
   document.getElementById('pbar').style.width = paras.length ? ((speaker.index + 1) / paras.length * 100) + '%' : '0';
 }
-if (!supported) {
+if (!supported && !ab) {
   playBtn.disabled = true;
   document.getElementById('pInfo').textContent = 'Read-aloud is not supported in this browser';
 }
@@ -198,7 +238,7 @@ rateSel.value = String(getState().prefs.rate || 1);
 speaker.setRate(+rateSel.value);
 rateSel.onchange = () => { speaker.setRate(+rateSel.value); setPref('rate', +rateSel.value); };
 
-const player = setupPlayer({ speaker, slug, narrBtn: document.getElementById('narr'), soundBtn: document.getElementById('sound'), voiceSelect: document.getElementById('voice2') });
+const player = setupPlayer({ speaker: tts, slug, human: ab ? { readers: abData.readers, page: abData.page, on: () => human, set: setHuman } : null, narrBtn: document.getElementById('narr'), soundBtn: document.getElementById('sound'), voiceSelect: document.getElementById('voice2') });
 
 // ---------- tap a word: meaning + paragraph actions ----------
 function paraActions(i) {
@@ -225,7 +265,7 @@ art.addEventListener('click', (e) => {
   if (sel) return;
   const hit = getPref('dict') && LANG === 'en' && !(easy && easy.on && easy.mode !== 'simple') ? wordAt(e.clientX, e.clientY) : null;
   if (hit) { showCard({ word: hit.word, range: hit.range, rect: hit.rect, actions: paraActions(i) }); return; }
-  if (speaker.playing) { speaker.jump(i); return; }
+  if (speaker.playing && !human) { speaker.jump(i); return; }
   showCard({ word: '', rect: { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0 }, actions: paraActions(i) });
 });
 
@@ -386,7 +426,7 @@ const easy = createEasy({
   onChange: (mode) => {
     easyBtn.setAttribute('aria-pressed', String(Boolean(mode))); art.classList.toggle('easy-on', Boolean(mode));
     easyBtn.textContent = mode ? MODES[mode].split(' (')[0] : 'Read in…';
-    speaker.stop(); voiceFor(mode);
+    speaker.stop(); voiceFor(mode); if (mode && human) setHuman(false);
     if (mode) toast(mode === 'simple' ? 'Rewriting in easier English. Same story, simpler words.' : 'Translating, keeping the author\u2019s style. Takes a few seconds per page.');
   }
 });

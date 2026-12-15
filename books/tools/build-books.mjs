@@ -99,6 +99,6 @@ const catPath = new URL('../data/catalog.json', import.meta.url);
 const old = existsSync(catPath) ? JSON.parse(await readFile(catPath, 'utf8')) : [];
 const mine = new Set(built.map((b) => b.slug));
 const catalog = built.concat(old.filter((b) => !mine.has(b.slug)))
-  .map((b) => ({ ...b, img: existsSync(new URL('../covers/' + b.slug + '.jpg', import.meta.url)) ? 'covers/' + b.slug + '.jpg' : undefined }));
+  .map((b) => ({ ...b, img: existsSync(new URL('../covers/' + b.slug + '.jpg', import.meta.url)) ? 'covers/' + b.slug + '.jpg' : undefined, audio: existsSync(new URL('../data/audio/' + b.slug + '.json', import.meta.url)) || undefined }));
 await writeFile(catPath, JSON.stringify(catalog));
 console.log('catalog written:', catalog.length, 'books');

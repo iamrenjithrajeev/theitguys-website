@@ -444,3 +444,7 @@ a.fan{display:block;cursor:pointer;text-decoration:none;color:inherit}
 .nv-card p,.nv-card li{font-size:.95rem;line-height:1.5}
 .nv-card ol{padding-left:20px;margin:10px 0}
 .nv-act{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.nv-dot.human{background:#c2410c}
+.nm-h{margin-bottom:6px}
+.sm-note a{color:var(--accent)}
+.ab-badge{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:600;color:var(--accent);background:var(--accent-soft,rgba(60,80,220,.1));border-radius:999px;padding:2px 8px;margin-top:4px}

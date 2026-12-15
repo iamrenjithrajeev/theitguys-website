@@ -1,7 +1,7 @@
 // Tap-to-define: a built-in dictionary (WordNet, plus old English words) that works offline.
 // If a word is missing, it tries the free online dictionary at dictionaryapi.dev when the page is allowed to.
-import { ARCHAIC, IRREGULAR, lemmaCandidates, STOP } from './dict-rules.js?v=313415';
-import { esc } from './app.js?v=313415';
+import { ARCHAIC, IRREGULAR, lemmaCandidates, STOP } from './dict-rules.js?v=316527';
+import { esc } from './app.js?v=316527';
 
 const files = {};
 function letter(k) {
