@@ -11,8 +11,6 @@ BOOKS = [
        about='C. V.’s grand historical novel of Travancore facing Tipu Sultan’s invasion.', tags=['malayalam', 'novel', 'history', 'kerala'], color='#6b3a2a'),
   dict(slug='kundalatha', lang='ml', wiki='കുന്ദലത', title='കുന്ദലത', title_en='Kundalatha', author='അപ്പു നെടുങ്ങാടി', author_en='Appu Nedungadi', year='1887',
        about='Often called the first novel in Malayalam: a romance of kings, a hidden princess and a kingdom in danger.', tags=['malayalam', 'novel', 'romance'], color='#2f5d50'),
-  dict(slug='aithihyamala', lang='ml', wiki='ഐതിഹ്യമാല', title='ഐതിഹ്യമാല', title_en='Aithihyamala', author='കൊട്ടാരത്തിൽ ശങ്കുണ്ണി', author_en='Kottarathil Sankunni', year='1909',
-       about='The great collection of Kerala legends: Kadamattathu Kathanar, Kayamkulam Kochunni, Parayi petta panthirukulam and more. Each story is short.', tags=['malayalam', 'legends', 'stories', 'kerala'], color='#3b4a6b'),
   dict(slug='veenapoovu', lang='ml', wiki='വീണപൂവ്', title='വീണപൂവ്', title_en='Veenapoovu (The Fallen Flower)', author='കുമാരനാശാൻ', author_en='Kumaran Asan', year='1907',
        about='The famous short poem about a fallen flower that changed Malayalam poetry: a meditation on beauty and how short life is.', tags=['malayalam', 'poetry', 'life'], color='#9e2b25'),
   dict(slug='nalini', lang='ml', wiki='നളിനി', title='നളിനി', title_en='Nalini', author='കുമാരനാശാൻ', author_en='Kumaran Asan', year='1911',
@@ -25,4 +23,6 @@ BOOKS = [
        about='Premchand’s first major Hindi novel: Suman, trapped by an unhappy marriage, and a society that judges women harshly.', tags=['hindi', 'novel', 'society'], color='#6b4a2f'),
   dict(slug='mansarovar', lang='hi', wiki='मानसरोवर', title='मानसरोवर', title_en='Mansarovar (Short stories)', author='प्रेमचंद', author_en='Premchand', year='1936',
        about='Premchand’s collected short stories, including classics like Idgah and Kafan. Perfect for a few minutes of reading.', tags=['hindi', 'stories', 'society'], color='#3f5b3a'),
+  dict(slug='aithihyamala', lang='ml', wiki='ഐതിഹ്യമാല', title='ഐതിഹ്യമാല', title_en='Aithihyamala', author='കൊട്ടാരത്തിൽ ശങ്കുണ്ണി', author_en='Kottarathil Sankunni', year='1909',
+       about='The great collection of Kerala legends: Kadamattathu Kathanar, Kayamkulam Kochunni, Parayi petta panthirukulam and more. Each story is short.', tags=['malayalam', 'legends', 'stories', 'kerala'], color='#3b4a6b'),
 ]

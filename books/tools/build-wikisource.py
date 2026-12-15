@@ -108,6 +108,7 @@ if __name__ == '__main__':
         if want and b['slug'] not in want: continue
         try: meta = build(b)
         except Exception as e: print('SKIP', b['slug'], e, flush=True); continue
+        cat = json.load(open(cat_path))  # re-read: another builder may have changed it
         cat = [c for c in cat if c['slug'] != meta['slug']] + [meta]
         json.dump(cat, open(cat_path, 'w'), ensure_ascii=False)
     print('catalog:', len(cat), 'books')
