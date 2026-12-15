@@ -1,7 +1,7 @@
 // Shared code for The IT Guys Books: saved progress, bookmarks, settings and optional accounts.
 // Everything is saved in the browser first. If config.js has Supabase details, signed-in
 // readers also get their progress and bookmarks synced across devices.
-import { CONFIG } from './config.js?v=316527';
+import { CONFIG } from './config.js?v=318235';
 // Changes with every release (the build bumps the ?v= numbers), so data is never stale.
 export const ASSET_V = new URL(import.meta.url).searchParams.get('v') || '0';
 

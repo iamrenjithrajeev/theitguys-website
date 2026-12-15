@@ -241,7 +241,7 @@ article p.sub:hover{background:none}
   .player select.voice{display:none}
   .acct-note,.brand small,.hide-sm{display:none}
 }
-@media (max-width:560px){.fan{--w:.55}.hero{overflow:hidden;margin:0 -24px;padding-left:24px;padding-right:24px}.features{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr);gap:26px 16px}.cv .ct{font-size:1.15rem}.stats{gap:18px}.fan .bk{width:130px}.fan{height:290px}.paths{grid-template-columns:1fr}.player select#rate{max-width:68px}}
+@media (max-width:560px){.fan{--w:.55}.hero{overflow:hidden;margin:0 -24px;padding-left:24px;padding-right:24px}.features{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 16px}.cv .ct{font-size:1.15rem}.stats{gap:18px}.fan .bk{width:130px}.fan{height:290px}.paths{grid-template-columns:1fr}.player select#rate{max-width:68px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
 
 /* Word card (tap-to-define) */
@@ -448,3 +448,4 @@ a.fan{display:block;cursor:pointer;text-decoration:none;color:inherit}
 .nm-h{margin-bottom:6px}
 .sm-note a{color:var(--accent)}
 .ab-badge{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:600;color:var(--accent);background:var(--accent-soft,rgba(60,80,220,.1));border-radius:999px;padding:2px 8px;margin-top:4px}
+.ab-badge{max-width:100%;white-space:normal}

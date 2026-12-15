@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Malayalam:wght@500;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=316527">
+<link rel="stylesheet" href="style.css?v=318235">
 <script>try{var s=JSON.parse(localStorage.getItem('itg_books_v1'))||{},p=s.prefs||{},t=p.theme||'auto';if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(p.size)document.documentElement.style.setProperty('--read-size',p.size+'px')}catch(e){}</script>
 </head>
 <body>
@@ -103,7 +103,7 @@
 <footer><div class="wrap"><span>A free reading project by <a href="https://theitguys.online">The IT Guys</a>.</span><span><a href="account.html">My reading</a> · <a href="learn.html">Learn for free</a> · <a href="share.html">Share a book</a> · <a href="legal.html">Copyright &amp; sources</a> · <a href="my-pdf.html">Listen to your own PDF</a></span></div></footer>
 
 <script type="module">
-import { catalog, getState, setPref, mountAccount, onChange, mins, esc, book, cover, ICON, brandHTML, stickyHeader, recommend, initAccounts, accountsOn, openSignIn, communityBooks } from './app.js?v=316527';
+import { catalog, getState, setPref, mountAccount, onChange, mins, esc, book, cover, ICON, brandHTML, stickyHeader, recommend, initAccounts, accountsOn, openSignIn, communityBooks } from './app.js?v=318235';
 
 document.getElementById('brand').innerHTML = brandHTML();
 document.getElementById('playIc').outerHTML = ICON.headphones;
@@ -295,8 +295,12 @@ communityBooks().then((l) => {
 });
 onChange(() => { renderGrid(); renderContinue(); renderRecs(); });
 
-const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.08 });
+// Fade sections in as they scroll into view. Any visible part counts (the library is far
+// taller than a phone screen), and a jump link such as "Browse the library" shows its target at once.
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0, rootMargin: '0px 0px -40px 0px' });
 document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+addEventListener('hashchange', () => document.querySelector(location.hash + '.reveal, ' + location.hash + ' .reveal')?.classList.add('in'));
+if (location.hash) document.querySelector(location.hash)?.classList.add('in');
 </script>
 </body>
 </html>
